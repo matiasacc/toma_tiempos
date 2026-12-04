@@ -31,6 +31,8 @@ La app solo toma los tiempos. **Archivo → Exportar Excel** (o *Excel* en el hi
 - **Tabla de suplementos OIT** de referencia (OIT, *Introducción al estudio del trabajo*, 2.ª ed., ejemplo sin valor normativo).
 - **Detalle de las mediciones**, con la columna *Excluida* (Sí / No) editable: todo se recalcula.
 
+**Cantidad por corte:** cuando un corte abarca varias unidades (ej. escanear las 80 correas de una caja), se carga la *cantidad* en el recuadro del último corte o en *Detalle de cortes* (por defecto 1). El tiempo por unidad es **Σ tiempos / Σ cantidades** de la actividad; en el Excel, *Cant./obs* es la media observada y *Cant. lote* (amarillo) las unidades del lote a calcular: **TE lote = TE por unidad × cant. lote**, y el total suma todas las actividades (las que van una vez por lote quedan con 1).
+
 **Atípicos:** en la app, *Resultados → Detalle de cortes → Excl.* (la marca **?** señala lecturas fuera de 1,5 × RIC; es solo un aviso). También se puede cambiar después en el Excel.
 
 ## Ajustes (⚙)

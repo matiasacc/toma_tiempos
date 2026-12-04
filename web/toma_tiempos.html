@@ -182,7 +182,8 @@ html.panel .paleta button{min-height:70px;font-size:14px}
   </div>
   <div class="fila" id="filaFinObs" hidden><button id="bFinObs">Fin de observación</button></div>
   <div id="ultBox" class="ultbox" hidden><span id="ultTxt"></span>
-    <input id="ultDet" placeholder="Detalle del último corte (se puede dictar con el micrófono del teclado)"></div>
+    <div style="display:flex;gap:6px"><input id="ultCant" type="number" min="1" step="1" inputmode="numeric" title="Cantidad de unidades de este corte (ej. correas de la caja)" placeholder="Cant." style="flex:0 0 92px">
+    <input id="ultDet" placeholder="Detalle del último corte (se puede dictar con el micrófono del teclado)"></div></div>
   <label class="chk"><input type="checkbox" id="cEnc"> <span id="encTxt"></span></label>
   <div id="tUlt" class="ult"></div>
 </section>
@@ -263,7 +264,7 @@ html.panel .paleta button{min-height:70px;font-size:14px}
 <div class="toast" id="toast"></div>
 
 <script>
-const VERSION='1.7.1';
+const VERSION='1.8.0';
 /* Puente con la app Android (solo existe dentro de la APK; en el navegador AND = null) */
 const AND=(typeof window.Android==='object'&&window.Android)?window.Android:null;
 /* Pantalla dividida: el documento principal muestra dos iframes de esta misma página (#panel=A y #panel=B).
@@ -408,6 +409,7 @@ $('#bBig').onclick=()=>{const e=T.rt.estado;if(e==='running')corte();else if(e==
 $('#bPausa').onclick=pausa;$('#bUndo').onclick=deshacer;$('#bFin').onclick=finalizar;$('#bFinObs').onclick=finObs;
 $('#cEnc').onchange=e=>{T.rt.encadenar=e.target.checked;guardar()};
 $('#ultDet').oninput=e=>{const c=T.cortes[T.cortes.length-1];if(c){c.det=e.target.value;guardar()}};
+$('#ultCant').oninput=e=>{const c=T.cortes[T.cortes.length-1];if(c){const q=Math.max(1,Math.round(+e.target.value||1));c.q=q>1?q:undefined;guardar()}};
 /* Teclado (notebook): Espacio/Enter = corte · P = pausa · Ctrl+Z = deshacer · modo libre: 1–9 = actividad, N = nueva, F = fin de observación */
 document.addEventListener('keydown',e=>{if(tab!=='toma'||/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName))return;
   if(e.code==='Space'||e.code==='Enter'){e.preventDefault();$('#bBig').click()}
@@ -484,7 +486,7 @@ function renderToma(){const r=T.rt,N=T.elementos.length,L=LIBRE(),act=r.estado==
   $('#cEnc').checked=r.encadenar;
   const u=T.cortes[T.cortes.length-1];$('#ultBox').hidden=!u;
   if(u){$('#ultTxt').textContent='Último corte: O'+u.ciclo+' · '+nomEl(T,u)+(L&&u.el!=null?' #'+repDe(T,u):'')+' · '+fU(u.ms/1000)+' '+UN().t;
-    if(document.activeElement!==$('#ultDet'))$('#ultDet').value=u.det||''}
+    if(document.activeElement!==$('#ultDet'))$('#ultDet').value=u.det||'';if(document.activeElement!==$('#ultCant'))$('#ultCant').value=u.q||1}
   $('#tUlt').innerHTML=T.cortes.slice(-6).reverse().map(c=>'O'+c.ciclo+' · '+esc(nomEl(T,c))+(L&&c.el!=null?' #'+repDe(T,c):'')+' · L '+(c.lect!=null?fmtE(c.lect):'—')+' · t '+fU(c.ms/1000)+' '+UN().t+(c.pausaMs?' (p)':'')+(c.det?' — '+esc(c.det):'')).join('<br>');
   const ev=evalObs();
   $('#tNec').textContent=ev?('Mediciones (mín.): '+ev.n+' · Necesarias (±'+T.prec+' %, 95 %): '+ev.max+(ev.max>ev.n?' · faltan '+(ev.max-ev.n)+' ('+ev.crit+')':' · OK')):'Observaciones necesarias: se calcula desde 2 mediciones';
@@ -551,6 +553,10 @@ function supDe(t,i){const e=(t.est&&t.est[i])||{v:100,s:{}},col=t.sexo==='M'?2:1
   OIT.forEach(c=>{const o=c.o[c.fijo?0:(e.s[c.k]||0)]||c.o[0],v=o[col];if(v==null){ok=false;det[c.k]=null}else{det[c.k]=v;tot+=v}});
   return {tot:ok?tot:null,det,v:(e.v==null?100:e.v)}}
 const valida=c=>!c.exc;
+const cant=c=>c.q||1;                       // unidades del corte (por defecto 1)
+const tu=c=>c.ms/1000/cant(c);              // tiempo por unidad [s]
+/* Tiempo medio por unidad de un grupo de cortes = Σ tiempos / Σ cantidades (pondera por cantidad) */
+function toU(cs){const q=cs.reduce((a,c)=>a+cant(c),0);return q?cs.reduce((a,c)=>a+c.ms/1000,0)/q:null}
 /* Lecturas sospechosas por elemento (fuera de Q1 − 1,5·RIC … Q3 + 1,5·RIC, con n ≥ 4). Solo marca: excluir lo decide el usuario. */
 function sospechosos(t){const s=new Set(),g={};
   t.cortes.forEach((c,k)=>{if(c.el!=null)(g[c.el]=g[c.el]||[]).push(k)});
@@ -562,16 +568,16 @@ function sospechosos(t){const s=new Set(),g={};
 function calcEstudio(t){const nc=Math.max(0,t.rt.ciclo-1),filas=[];
   const idx=t.elementos.map((_,i)=>i);if(t.cortes.some(c=>c.el==null))idx.push(null);
   idx.forEach(i=>{const cs=t.cortes.filter(c=>c.el===i);if(!cs.length)return;
-    const v=cs.filter(valida).map(c=>c.ms/1000),n=v.length,to=n?v.reduce((a,b)=>a+b,0)/n:null;
+    const val=cs.filter(valida),n=val.length,to=n?toU(val):null;
     const sp=i==null?{tot:null,det:{},v:100}:supDe(t,i),tn=to==null?null:to*sp.v/100,te=(tn==null||sp.tot==null)?null:tn*(1+sp.tot/100);
-    const veces=nc?cs.filter(c=>c.ciclo<=nc).length/nc:null;
-    filas.push({i,nm:i==null?'(sin nombre)':t.elementos[i],n,nTot:cs.length,to,v:sp.v,tn,s:sp.tot,det:sp.det,te,veces,teObs:(te==null||veces==null)?null:te*veces})});
+    const cObs=nc?cs.filter(c=>c.ciclo<=nc).reduce((a,c)=>a+cant(c),0)/nc:null;   // unidades por observación
+    filas.push({i,nm:i==null?'(sin nombre)':t.elementos[i],n,nTot:cs.length,to,v:sp.v,tn,s:sp.tot,det:sp.det,te,veces:cObs,teObs:(te==null||cObs==null)?null:te*cObs})});
   return {filas,nc,total:filas.reduce((a,f)=>a+(f.teObs||0),0)}}
 
 function nNec(v){const N=v.length;if(N<2)return null;
   const S=v.reduce((a,b)=>a+b,0),S2=v.reduce((a,b)=>a+b*b,0);if(S<=0)return null;
   const K=2/(T.prec/100);return Math.max(1,Math.ceil(Math.pow(K*Math.sqrt(Math.max(0,N*S2-S*S))/S,2)))}
-function valsEl(e){return T.cortes.filter(c=>c.el===e&&valida(c)).map(c=>c.ms/1000)}
+function valsEl(e){return T.cortes.filter(c=>c.el===e&&valida(c)).map(tu)}
 function evalObs(){let max=0,crit='',n=Infinity;
   T.elementos.forEach((nm,e)=>{const v=valsEl(e),r=nNec(v);if(r==null)return;n=Math.min(n,v.length);if(r>max){max=r;crit=nm}});
   return max?{max,crit,n}:null}
@@ -589,8 +595,8 @@ function tablaSec(C){
     h+='<tr><td>'+esc(nm)+'</td>';
     C.forEach(c=>{const k=T.cortes.findIndex(x=>x.ciclo===c&&x.el===e);
       if(k<0){h+='<td class="mut">—</td>';return}
-      const x=T.cortes[k];if(valida(x))v.push(x.ms/1000);
-      h+='<td'+(x.exc?' class="exc"':'')+'>'+f2(x.ms/1000)+(x.pausaMs?'<span class="p">p</span>':'')+'<br>'+selVal(k,x.val)+'</td>'});
+      const x=T.cortes[k];if(valida(x))v.push(tu(x));
+      h+='<td'+(x.exc?' class="exc"':'')+'>'+f2(x.ms/1000)+(x.q>1?'<span class="mut"> ÷'+x.q+'</span>':'')+(x.pausaMs?'<span class="p">p</span>':'')+'<br>'+selVal(k,x.val)+'</td>'});
     h+='<td>'+v.length+'</td>'+(v.length?(s=>'<td>'+f2(s.m)+'</td><td>'+f2(s.mi)+'</td><td>'+f2(s.ma)+'</td>')(est(v)):'<td>—</td><td>—</td><td>—</td>')+celdasN(v)+'</tr>'});
   const tc=[];
   h+='<tr><th>Total observación</th>'+C.map(c=>{const cs=T.cortes.filter(x=>x.ciclo===c),t=cs.reduce((a,x)=>a+x.ms,0)/1000,comp=cs.length===T.elementos.length&&cs.every(valida);
@@ -600,37 +606,37 @@ function tablaSec(C){
 
 /* Modo libre: resumen por actividad (cada repetición es una medición) + total por observación */
 function tablaLibre(C){const cerr=C.filter(c=>c<T.rt.ciclo),nc=cerr.length;
-  let h='<table><tr><th>Actividad</th><th>n</th><th>Media</th><th>Mín</th><th>Máx</th><th>Veces/obs</th><th>Total/obs</th><th>N\'</th><th>Estado</th></tr>';
+  let h='<table><tr><th>Actividad</th><th>n</th><th>Media</th><th>Mín</th><th>Máx</th><th>Cant./obs</th><th>Total/obs</th><th>N\'</th><th>Estado</th></tr>';
   const filas=T.elementos.map((nm,e)=>({nm,e}));if(T.cortes.some(c=>c.el==null))filas.push({nm:'(sin nombre)',e:null});
   filas.forEach(({nm,e})=>{const cs=T.cortes.filter(c=>c.el===e);if(!cs.length)return;
-    const v=cs.filter(valida).map(c=>c.ms/1000),csC=cs.filter(c=>cerr.includes(c.ciclo)),veces=nc?csC.length/nc:null;
+    const vc=cs.filter(valida),v=vc.map(tu),csC=cs.filter(c=>cerr.includes(c.ciclo)),veces=nc?csC.reduce((a,c)=>a+cant(c),0)/nc:null;
     if(!v.length){h+='<tr><td>'+esc(nm)+'</td><td>0</td><td colspan="7" class="mut">todas las lecturas excluidas</td></tr>';return}
-    const s=est(v);
+    const s=est(v);s.m=toU(vc);
     h+='<tr><td>'+esc(nm)+'</td><td>'+s.n+'</td><td>'+f2(s.m)+'</td><td>'+f2(s.mi)+'</td><td>'+f2(s.ma)+'</td>'+
-      '<td>'+(veces==null?'—':veces.toFixed(1))+'</td><td>'+(veces==null?'—':f2(s.m*veces))+'</td>'+
+      '<td>'+(veces==null?'—':(veces%1?veces.toFixed(1):veces))+'</td><td>'+(veces==null?'—':f2(s.m*veces))+'</td>'+
       (e==null?'<td></td><td></td>':celdasN(v))+'</tr>'});
   h+='</table>';
   const tc=[];
   let t2='<table style="margin-top:10px"><tr><th>Total observación</th>'+C.map(c=>'<th>O'+c+'</th>').join('')+'<th>n</th><th>Media</th><th>N\'</th><th>Estado</th></tr><tr><td>Tiempo ['+UN().t+']</td>';
   C.forEach(c=>{const cs=T.cortes.filter(x=>x.ciclo===c),t=cs.reduce((a,x)=>a+x.ms,0)/1000,ok=cerr.includes(c)&&cs.every(valida);if(ok)tc.push(t);t2+='<td>'+f2(t)+(ok?'':'*')+'</td>'});
   t2+='<td>'+tc.length+'</td><td>'+(tc.length?f2(tc.reduce((a,b)=>a+b,0)/tc.length):'—')+'</td>'+celdasN(tc)+'</tr></table>';
-  return h+t2+'<p class="mut" style="font-size:12px;padding:0 8px">* observación en curso o con lecturas excluidas (no entra en el total). Total/obs = media × veces/obs</p>'}
+  return h+t2+'<p class="mut" style="font-size:12px;padding:0 8px">* observación en curso o con lecturas excluidas (no entra en el total). Total/obs = media por unidad × cant./obs</p>'}
 
 /* Ambos modos: lista cronológica de cortes, con valoración y detalle editables */
 function tablaDetalle(){const L=LIBRE(),sos=sospechosos(T);
   const opts=sel=>'<option value=""'+(sel==null?' selected':'')+'>(sin nombre)</option>'+T.elementos.map((n,i)=>'<option value="'+i+'"'+(sel===i?' selected':'')+'>'+esc(n)+'</option>').join('');
-  let h='<table><tr><th>Obs</th><th>#</th><th style="text-align:left">'+(L?'Actividad':'Elemento')+'</th>'+(L?'<th>Rep</th>':'')+'<th>Lectura</th><th>t ['+UN().t+']</th><th>Val.</th><th>Excl.</th><th style="text-align:left">Detalle</th></tr>';
+  let h='<table><tr><th>Obs</th><th>#</th><th style="text-align:left">'+(L?'Actividad':'Elemento')+'</th>'+(L?'<th>Rep</th>':'')+'<th>Lectura</th><th>t ['+UN().t+']</th><th>Cant.</th><th>Val.</th><th>Excl.</th><th style="text-align:left">Detalle</th></tr>';
   let prev=null,ord=0;
   ordenados(T).forEach(({c,k})=>{if(c.ciclo!==prev){prev=c.ciclo;ord=0}ord++;
     h+='<tr'+(c.exc?' class="exc"':'')+'><td>O'+c.ciclo+'</td><td>'+ord+'</td><td style="text-align:left">'+(L?'<select data-a="'+k+'">'+opts(c.el)+'</select>':esc(nomEl(T,c)))+'</td>'+
       (L?'<td>'+repDe(T,c)+'</td>':'')+'<td>'+(c.lect!=null?fmtE(c.lect):'—')+'</td><td>'+f2(c.ms/1000)+(c.pausaMs?'<span class="p">p</span>':'')+(sos.has(k)?'<span class="sosp" title="Fuera de 1,5 × RIC de su actividad">?</span>':'')+'</td>'+
-      '<td>'+selVal(k,c.val)+'</td><td style="text-align:center"><input type="checkbox" data-x="'+k+'"'+(c.exc?' checked':'')+' style="width:auto"></td><td style="text-align:left"><input class="det" data-d="'+k+'" value="'+esc(c.det||'')+'" placeholder="—"></td></tr>'});
+      '<td><input class="num" type="number" min="1" step="1" data-q="'+k+'" value="'+cant(c)+'" style="width:58px"></td><td>'+selVal(k,c.val)+'</td><td style="text-align:center"><input type="checkbox" data-x="'+k+'"'+(c.exc?' checked':'')+' style="width:auto"></td><td style="text-align:left"><input class="det" data-d="'+k+'" value="'+esc(c.det||'')+'" placeholder="—"></td></tr>'});
   return h+'</table>'}
 
 function renderRes(){const C=ciclos(),L=LIBRE();
   $('#selPrec').value=String(T.prec);
   $('#resTit').textContent=(L?'Resumen por actividad':'Tiempos por elemento')+' ['+UN().t+']';
-  $('#resNota').textContent=L?'n = lecturas válidas de la actividad (todas sus repeticiones, sin las excluidas). Veces/obs y Total/obs: sobre las observaciones cerradas.':'';
+  $('#resNota').textContent=!L&&T.cortes.some(c=>c.q>1)?'Con cantidades: n, media, mín., máx. y N\' por unidad (tiempo ÷ cantidad). Las celdas muestran el tiempo del corte y ÷ la cantidad.':L?'n = lecturas válidas (sin excluidas). Media, mín. y máx.: por unidad (tiempo ÷ cantidad; media = Σt / Σcant). Cant./obs y Total/obs: sobre las observaciones cerradas.':'';
   if(!C.length){$('#tabla').innerHTML='<p class="mut" style="padding:10px">Todavía no hay cortes.</p>';$('#notas').innerHTML='';$('#detalle').innerHTML='';return}
   $('#tabla').innerHTML=L?tablaLibre(C):tablaSec(C);
   $('#detalle').innerHTML=tablaDetalle();
@@ -638,6 +644,7 @@ function renderRes(){const C=ciclos(),L=LIBRE();
   document.querySelectorAll('#v-res select[data-a]').forEach(s=>s.onchange=()=>{T.cortes[+s.dataset.a].el=s.value===''?null:+s.value;guardar();renderRes()});
   document.querySelectorAll('#v-res input[data-d]').forEach(i=>i.oninput=()=>{T.cortes[+i.dataset.d].det=i.value;guardar()});
   document.querySelectorAll('#v-res input[data-x]').forEach(i=>i.onchange=()=>{T.cortes[+i.dataset.x].exc=i.checked||undefined;guardar();renderRes()});
+  document.querySelectorAll('#v-res input[data-q]').forEach(i=>i.onchange=()=>{const q=Math.max(1,Math.round(+i.value||1));T.cortes[+i.dataset.q].q=q>1?q:undefined;guardar();setTimeout(renderRes,0)});
   $('#notas').innerHTML=C.map(c=>'<div class="el"><span>O'+c+'</span><input data-c="'+c+'" value="'+esc(T.notas[c]||'')+'" placeholder="Nota"></div>').join('');
   $('#notas').querySelectorAll('input').forEach(i=>i.oninput=()=>{T.notas[i.dataset.c]=i.value;guardar()})}
 $('#selPrec').onchange=e=>{T.prec=+e.target.value;guardar();renderRes()};
@@ -646,11 +653,11 @@ $('#selPrec').onchange=e=>{T.prec=+e.target.value;guardar();renderRes()};
 function aCSV(t){const XL=A.csv!=='std',SEP=XL?';':',',u=UN();
   const q=s=>{s=String(s??'');return (s.includes(SEP)||/["\n\r]/.test(s))?'"'+s.replace(/"/g,'""')+'"':s};
   const n=seg=>{const v=fU(seg);return XL?v.replace('.',','):v};
-  const head=['Estudio','Maquina','Producto','Operario','Observador','Turno','Fecha','Modo','Observacion','Orden','Elemento','Rep','Inicio','Fin','Lectura_'+u.t,'Tiempo_'+u.t,'Pausa_'+u.t,'Valoracion','Excluida','Detalle','Motivo_pausa','Nota'];
+  const head=['Estudio','Maquina','Producto','Operario','Observador','Turno','Fecha','Modo','Observacion','Orden','Elemento','Rep','Inicio','Fin','Lectura_'+u.t,'Tiempo_'+u.t,'Cantidad','Pausa_'+u.t,'Valoracion','Excluida','Detalle','Motivo_pausa','Nota'];
   let prev=null,ord=0;
   const rows=ordenados(t).map(({c})=>{if(c.ciclo!==prev){prev=c.ciclo;ord=0}ord++;return [
     t.cab.estudio,t.cab.maquina,t.cab.producto,t.cab.operario,t.cab.observador,t.cab.turno,t.cab.fecha,t.modo==='libre'?'Libre':'Secuencial',
-    c.ciclo,ord,nomEl(t,c),repDe(t,c),fmtH(c.ini),fmtH(c.fin),c.lect!=null?n(c.lect/1000):'',n(c.ms/1000),n(c.pausaMs/1000),VAL[c.val]||'',c.exc?'Sí':'No',c.det||'',
+    c.ciclo,ord,nomEl(t,c),repDe(t,c),fmtH(c.ini),fmtH(c.fin),c.lect!=null?n(c.lect/1000):'',n(c.ms/1000),cant(c),n(c.pausaMs/1000),VAL[c.val]||'',c.exc?'Sí':'No',c.det||'',
     t.pausas.filter(p=>p.ciclo===c.ciclo&&p.ini>=c.ini&&p.ini<=c.fin).map(p=>p.motivo||'s/motivo').join(' | '),t.notas[c.ciclo]||''].map(q).join(SEP)});
   return [head.join(SEP),...rows].join('\r\n')}
 /* ---------- Excel (.xlsx) ----------
@@ -682,44 +689,49 @@ function aXLSX(t){
   let rNC,rPR,rSX;dat.forEach(([a,b])=>{put(r,0,a);put(r,1,b??'',typeof b==='number'?7:0);if(a==='Observaciones cerradas')rNC=r;if(a.startsWith('Precisión'))rPR=r;if(a.startsWith('Suplementos'))rSX=r;r++});
   const nOpc=OIT.reduce((a,c)=>a+c.o.length,0);
   r++;put(r,0,'TIEMPO ESTÁNDAR POR ACTIVIDAD ['+u.t+']',3);r++;
-  const H=['Actividad','n','TO','Valoración %','TN'].concat(OIT.map(c=>c.c)).concat(['S %','TE','Veces/obs','TE/obs','N\'','Estado']);
+  const H=['Actividad','n','TO','Valoración %','TN'].concat(OIT.map(c=>c.c)).concat(['S %','TE','Cant./obs','TE/obs','Cant. lote','TE lote','N\'','Estado']);
   H.forEach((h,c)=>put(r,c,h,2));const rH=r;r++;
   const nAct=E.filas.length,r0=r,r1=r0+nAct-1,rTot=r1+1,nNotas=7,rOT=rTot+2+nNotas+1,rDT=rOT+2+nOpc+1,rD0=rDT+2,orden=ordenados(t),rD1=rD0+Math.max(1,orden.length)-1;
-  const ACT=`$A$${rD0}:$A$${rD1}`,OBS=`$B$${rD0}:$B$${rD1}`,TT=`$G$${rD0}:$G$${rD1}`,EXC=`$J$${rD0}:$J$${rD1}`,NCc=`$B$${rNC}`,PRC=`$B$${rPR}`,SX=`$B$${rSX}`;
-  const cS=5+OIT.length,cTE=cS+1,cV=cS+2,cTO=cS+3,cN=cS+4,cEs=cS+5,L=colL;
+  const ACT=`$A$${rD0}:$A$${rD1}`,OBS=`$B$${rD0}:$B$${rD1}`,TT=`$G$${rD0}:$G$${rD1}`,QQ=`$H$${rD0}:$H$${rD1}`,EXC=`$K$${rD0}:$K$${rD1}`,NCc=`$B$${rNC}`,PRC=`$B$${rPR}`,SX=`$B$${rSX}`;
+  const cS=5+OIT.length,cTE=cS+1,cV=cS+2,cTO=cS+3,cQL=cS+4,cTL=cS+5,cN=cS+6,cEs=cS+7,L=colL;
   E.filas.forEach((f,j)=>{const R=r0+j,A=`$A${R}`;
     put(R,0,f.nm);
     put(R,1,f.n,7,`COUNTIFS(${ACT},${A},${EXC},"<>Sí")`);
-    put(R,2,tx(f.to),fT,`IFERROR(AVERAGEIFS(${TT},${ACT},${A},${EXC},"<>Sí"),"")`);
+    put(R,2,tx(f.to),fT,`IFERROR(SUMIFS(${TT},${ACT},${A},${EXC},"<>Sí")/SUMIFS(${QQ},${ACT},${A},${EXC},"<>Sí"),"")`);
     put(R,3,f.v,6);
     put(R,4,tx(f.tn),fT,`IF(C${R}="","",C${R}*D${R}/100)`);
     OIT.forEach((c,x)=>c.fijo?put(R,5+x,f.det[c.k]??c.o[0][1],7,`IF(${SX}="Mujeres",${c.o[0][2]},${c.o[0][1]})`):put(R,5+x,f.det[c.k]??0,6));
     put(R,cS,f.s,7,`SUM(${L(5)}${R}:${L(cS-1)}${R})`);
     put(R,cTE,tx(f.te),fT,`IF(E${R}="","",E${R}*(1+${L(cS)}${R}/100))`);
-    put(R,cV,f.veces,4,`IF(${NCc}>0,COUNTIFS(${ACT},${A},${OBS},"<="&${NCc})/${NCc},"")`);
+    put(R,cV,f.veces,4,`IF(${NCc}>0,SUMIFS(${QQ},${ACT},${A},${OBS},"<="&${NCc})/${NCc},"")`);
     put(R,cTO,tx(f.teObs),fT,`IF(OR(${L(cTE)}${R}="",${L(cV)}${R}=""),"",${L(cTE)}${R}*${L(cV)}${R})`);
-    const sx=`SUMIFS(${TT},${ACT},${A},${EXC},"<>Sí")`;
-    put(R,cN,null,7,`IFERROR(IF(B${R}<2,"",MAX(1,ROUNDUP(((2/(${PRC}/100))*SQRT(MAX(0,B${R}*SUMPRODUCT((${ACT}=${A})*(${EXC}<>"Sí")*(${TT}^2))-${sx}^2))/${sx})^2,0))),"")`);
+    const ql=f.veces==null?1:Math.max(1,Math.round(f.veces));
+    put(R,cQL,ql,6);
+    put(R,cTL,(f.te==null?null:tx(f.te*ql)),fT,`IF(${L(cTE)}${R}="","",${L(cTE)}${R}*${L(cQL)}${R})`);
+    // N' sobre tiempos por unidad (t ÷ cantidad) de cada lectura válida
+    const m=`(${ACT}=${A})*(${EXC}<>"Sí")`,sx=`SUMPRODUCT(${m}*(${TT}/${QQ}))`;
+    put(R,cN,null,7,`IFERROR(IF(B${R}<2,"",MAX(1,ROUNDUP(((2/(${PRC}/100))*SQRT(MAX(0,B${R}*SUMPRODUCT(${m}*(${TT}/${QQ})^2)-${sx}^2))/${sx})^2,0))),"")`);
     put(R,cEs,null,0,`IF(${L(cN)}${R}="","",IF(B${R}>=${L(cN)}${R},"OK","Faltan "&(${L(cN)}${R}-B${R})))`)});
-  put(rTot,0,'Tiempo estándar por observación',10);for(let c=1;c<=cEs;c++)if(c!==cTO)put(rTot,c,'',10);
+  put(rTot,0,'Tiempo estándar por observación / por lote',10);for(let c=1;c<=cEs;c++)if(c!==cTO&&c!==cTL)put(rTot,c,'',10);
+  put(rTot,cTL,E.filas.reduce((a,f)=>a+(f.te==null?0:tx(f.te)*(f.veces==null?1:Math.max(1,Math.round(f.veces)))),0),fT===5?11:8,`SUM(${L(cTL)}${r0}:${L(cTL)}${r1})`);
   put(rTot,cTO,NC?tx(E.total):null,fT===5?11:8,`IF(${NCc}>0,SUM(${L(cTO)}${r0}:${L(cTO)}${r1}),"")`);
   let rn=rTot+2;[
-    'Fórmulas: TO = media de las lecturas no excluidas · TN = TO × V / 100 · TE = TN × (1 + S / 100) · TE/obs = TE × veces por observación.',
-    'N\' = [ (z / k) · √( n · Σx² − (Σx)² ) / Σx ]², con z = 2 (≈ 95 % de confianza) y k = precisión; n = lecturas válidas.',
+    'Por unidad: TO = Σ tiempos / Σ cantidades (lecturas no excluidas) · TN = TO × V / 100 · TE = TN × (1 + S / 100). TE/obs = TE × cant./obs · TE lote = TE × cant. lote.',
+    'N\' = [ (z / k) · √( n · Σx² − (Σx)² ) / Σx ]², z = 2 (≈ 95 %), k = precisión; x = tiempo por unidad de cada lectura (t ÷ cantidad), n = lecturas válidas.',
     'Suplementos: OIT, Introducción al estudio del trabajo, 2.ª ed. (tabla de ejemplo, sin valor normativo). "No aplica" = 0 %.',
-    'Lecturas con "Excluida = Sí" (atípicas) no entran en TO, n ni N\'; sí cuentan en veces por observación. "Excluida" se puede cambiar (Sí / No).',
+    'Lecturas con "Excluida = Sí" (atípicas) no entran en TO, n ni N\'; sí cuentan en cant./obs. "Excluida" (Sí / No) y "Cantidad" se pueden cambiar en el detalle.',
     'Veces/obs y TE/obs: sobre las observaciones cerradas. Ritmo obs.: L = lento, N = normal, R = rápido (referencia del observador).',
-    'A completar (celdas amarillas): valoración y cada suplemento variable (lista con los % de la tabla OIT de abajo). Los constantes salen de "Hombres/Mujeres" (arriba).',
+    'A completar (amarillo): valoración, suplementos variables (lista con los % OIT de abajo) y cant. lote (unidades del lote a calcular; viene con la media observada). Constantes según Hombres/Mujeres.',
     'Generado con Toma de Tiempos v'+VERSION+'.'].forEach(n=>{put(rn,0,n,9);rn++});
   put(rOT,0,'TABLA DE SUPLEMENTOS OIT (referencia, %)',3);
   ['Concepto','Condición','Hombres','Mujeres'].forEach((h,c)=>put(rOT+1,c===0?0:c===1?1:c+1,h,2));
   let ro=rOT+2;OIT.forEach(c=>c.o.forEach((o,x)=>{if(!x)put(ro,0,c.n+(c.fijo?' (constante)':''),3);put(ro,1,o[0]);put(ro,3,o[1],7);put(ro,4,o[2]==null?'---':o[2],o[2]==null?0:7);ro++}));
   put(rDT,0,'DETALLE DE LAS MEDICIONES',3);
-  ['Actividad','Obs','Orden','Rep','Inicio','Fin','Tiempo ['+u.t+']','Pausa ['+u.t+']','Ritmo obs.','Excluida','Detalle','Motivo pausa','Nota obs.'].forEach((h,c)=>put(rDT+1,c,h,2));
+  ['Actividad','Obs','Orden','Rep','Inicio','Fin','Tiempo ['+u.t+']','Cantidad','Pausa ['+u.t+']','Ritmo obs.','Excluida','Detalle','Motivo pausa','Nota obs.'].forEach((h,c)=>put(rDT+1,c,h,2));
   let prev=null,ord=0;orden.forEach(({c},j)=>{if(c.ciclo!==prev){prev=c.ciclo;ord=0}ord++;const R=rD0+j;
     put(R,0,nomEl(t,c));put(R,1,c.ciclo,7);put(R,2,ord,7);put(R,3,repDe(t,c)||'',7);put(R,4,fmtH(c.ini));put(R,5,fmtH(c.fin));
-    put(R,6,tx(c.ms/1000),fT);put(R,7,tx(c.pausaMs/1000),fT);put(R,8,VAL[c.val]||'');put(R,9,c.exc?'Sí':'No');put(R,10,c.det||'');
-    put(R,11,t.pausas.filter(p=>p.ciclo===c.ciclo&&p.ini>=c.ini&&p.ini<=c.fin).map(p=>p.motivo||'s/motivo').join(' | '));put(R,12,t.notas[c.ciclo]||'')});
+    put(R,6,tx(c.ms/1000),fT);put(R,7,cant(c),6);put(R,8,tx(c.pausaMs/1000),fT);put(R,9,VAL[c.val]||'');put(R,10,c.exc?'Sí':'No');put(R,11,c.det||'');
+    put(R,12,t.pausas.filter(p=>p.ciclo===c.ciclo&&p.ini>=c.ini&&p.ini<=c.fin).map(p=>p.motivo||'s/motivo').join(' | '));put(R,13,t.notas[c.ciclo]||'')});
   // XML de la hoja
   const celda=(R,c,o)=>{const ref=colL(c)+R,st=o.st?` s="${o.st}"`:'';
     if(o.f)return `<c r="${ref}"${st}${typeof o.v==='string'?' t="str"':''}><f>${xe(o.f)}</f>${o.v!=null&&o.v!==''?`<v>${xe(o.v)}</v>`:''}</c>`;
@@ -727,10 +739,10 @@ function aXLSX(t){
     if(typeof o.v==='number')return `<c r="${ref}"${st}><v>${o.v}</v></c>`;
     return `<c r="${ref}"${st} t="inlineStr"><is><t xml:space="preserve">${xe(o.v)}</t></is></c>`};
   const sd=Object.keys(filas).map(Number).sort((a,b)=>a-b).map(R=>`<row r="${R}">`+Object.keys(filas[R]).map(Number).sort((a,b)=>a-b).map(c=>celda(R,c,filas[R][c])).join('')+'</row>').join('');
-  const W=[34,9,10,12,10].concat(OIT.map(()=>11)).concat([8,10,10,10,7,12]);
+  const W=[34,9,10,12,10].concat(OIT.map(()=>11)).concat([8,10,10,10,10,10,7,12]);
   const cols='<cols>'+W.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join('')+'</cols>';
   const vals=[`<dataValidation type="list" allowBlank="1" sqref="B${rSX}"><formula1>"Hombres,Mujeres"</formula1></dataValidation>`];
-  if(orden.length)vals.push(`<dataValidation type="list" allowBlank="1" sqref="J${rD0}:J${rD1}"><formula1>"Sí,No"</formula1></dataValidation>`);
+  if(orden.length)vals.push(`<dataValidation type="list" allowBlank="1" sqref="K${rD0}:K${rD1}"><formula1>"Sí,No"</formula1></dataValidation>`);
   if(nAct)OIT.forEach((c,x)=>{if(c.fijo)return;
     const l=[...new Set(c.o.flatMap(o=>[o[1],o[2]]).filter(v=>v!=null))].sort((a,b)=>a-b).join(',');
     vals.push(`<dataValidation type="list" errorStyle="warning" allowBlank="1" showErrorMessage="1" error="Valor fuera de la tabla OIT" sqref="${colL(5+x)}${r0}:${colL(5+x)}${r1}"><formula1>"${l}"</formula1></dataValidation>`)});
