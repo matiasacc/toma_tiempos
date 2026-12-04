@@ -62,7 +62,7 @@ En horizontal quedan lado a lado; en vertical, uno arriba del otro.
 ## iPhone / iPad (web app)
 
 La misma página se publica en **https://matiasacc.github.io/toma_tiempos/** (workflow `pages.yml`, en cada push que cambie `web/`).
-Requiere una sola vez: *Settings → Pages → Source: GitHub Actions*.
+El workflow copia `web/` a la rama `gh-pages`. Requiere una sola vez: *Settings → Pages → Source: Deploy from a branch → `gh-pages` / (root)*.
 
 Instalar: abrir la dirección en **Safari** → *Compartir* → **Agregar a pantalla de inicio**. Queda como una app a pantalla completa.
 
