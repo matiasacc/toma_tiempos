@@ -211,16 +211,6 @@ html.panel .paleta button{min-height:70px;font-size:14px}
     <select id="selPrec" style="flex:0 0 90px"><option value="5">5 %</option><option value="10">10 %</option></select>
     <span class="mut" style="flex:1">nivel de confianza 95 %</span></div>
   <p class="mut" style="font-size:12px;margin:4px 0">Método estadístico: N' = [ (z/k)·√(N·Σx² − (Σx)²) / Σx ]², con z = 2 (≈95 %) y k = precisión (z/k = 40 para ±5 %). N = observaciones tomadas, x = tiempo de cada observación.</p>
-  <h2>Estudio de tiempos</h2>
-  <div class="fila" style="align-items:center"><span class="mut" style="flex:0 0 auto;font-size:13px">Suplementos OIT para</span>
-    <div class="seg" id="segSexo" style="flex:1"><button data-v="H">Hombres</button><button data-v="M">Mujeres</button></div></div>
-  <div class="tw" id="estudio"></div>
-  <p class="mut" style="font-size:12px;margin:4px 0">TO = media de las lecturas no excluidas · TN = TO × V/100 · TE = TN × (1 + S/100) · Veces/obs y TE/obs sobre observaciones cerradas.</p>
-  <h2>Suplementos (OIT)</h2>
-  <div class="fila"><select id="supAct"></select></div>
-  <div id="supEd"></div>
-  <div class="fila"><button id="bSupTodas">Aplicar estos suplementos a todas las actividades</button></div>
-  <p class="mut" style="font-size:12px;margin:4px 0">Fuente: OIT, <i>Introducción al estudio del trabajo</i>, 2.ª ed. — tabla de ejemplo, sin valor normativo. "No aplica" = 0 %.</p>
   <h2>Notas por observación</h2>
   <div id="notas"></div>
   <h2>Detalle de cortes</h2>
@@ -273,7 +263,7 @@ html.panel .paleta button{min-height:70px;font-size:14px}
 <div class="toast" id="toast"></div>
 
 <script>
-const VERSION='1.7.0';
+const VERSION='1.7.1';
 /* Puente con la app Android (solo existe dentro de la APK; en el navegador AND = null) */
 const AND=(typeof window.Android==='object'&&window.Android)?window.Android:null;
 /* Pantalla dividida: el documento principal muestra dos iframes de esta misma página (#panel=A y #panel=B).
@@ -555,7 +545,7 @@ const OIT=[
   {k:'tens',c:'Tensión mental',n:'Tensión mental',o:[['No aplica',0,0],['Proceso bastante complejo',1,1],['Proceso complejo o atención dividida entre muchos objetos',4,4],['Muy complejo',8,8]]},
   {k:'mono',c:'Monotonía',n:'Monotonía',o:[['No aplica',0,0],['Trabajo algo monótono',0,0],['Trabajo bastante monótono',1,1],['Trabajo muy monótono',4,4]]},
   {k:'tedio',c:'Tedio',n:'Tedio',o:[['No aplica',0,0],['Trabajo algo aburrido',0,0],['Trabajo bastante aburrido',2,1],['Trabajo muy aburrido',5,2]]}];
-/* Valoración (%) y elección de suplementos de cada elemento; t.est es paralelo a t.elementos */
+/* Valoración y suplementos se completan en el Excel (en la PC). t.est (paralelo a t.elementos) solo existe en tomas de la v1.7.0. */
 function estDe(t,i){t.est=t.est||[];if(!t.est[i])t.est[i]={v:100,s:{}};return t.est[i]}
 function supDe(t,i){const e=(t.est&&t.est[i])||{v:100,s:{}},col=t.sexo==='M'?2:1,det={};let tot=0,ok=true;
   OIT.forEach(c=>{const o=c.o[c.fijo?0:(e.s[c.k]||0)]||c.o[0],v=o[col];if(v==null){ok=false;det[c.k]=null}else{det[c.k]=v;tot+=v}});
@@ -641,10 +631,9 @@ function renderRes(){const C=ciclos(),L=LIBRE();
   $('#selPrec').value=String(T.prec);
   $('#resTit').textContent=(L?'Resumen por actividad':'Tiempos por elemento')+' ['+UN().t+']';
   $('#resNota').textContent=L?'n = lecturas válidas de la actividad (todas sus repeticiones, sin las excluidas). Veces/obs y Total/obs: sobre las observaciones cerradas.':'';
-  if(!C.length){$('#tabla').innerHTML='<p class="mut" style="padding:10px">Todavía no hay cortes.</p>';$('#notas').innerHTML='';$('#detalle').innerHTML='';$('#estudio').innerHTML='';$('#supEd').innerHTML='';$('#supAct').innerHTML='';return}
+  if(!C.length){$('#tabla').innerHTML='<p class="mut" style="padding:10px">Todavía no hay cortes.</p>';$('#notas').innerHTML='';$('#detalle').innerHTML='';return}
   $('#tabla').innerHTML=L?tablaLibre(C):tablaSec(C);
   $('#detalle').innerHTML=tablaDetalle();
-  renderEstudio();
   document.querySelectorAll('#v-res select[data-v]').forEach(s=>s.onchange=()=>{T.cortes[+s.dataset.v].val=s.value;guardar();renderRes()});
   document.querySelectorAll('#v-res select[data-a]').forEach(s=>s.onchange=()=>{T.cortes[+s.dataset.a].el=s.value===''?null:+s.value;guardar();renderRes()});
   document.querySelectorAll('#v-res input[data-d]').forEach(i=>i.oninput=()=>{T.cortes[+i.dataset.d].det=i.value;guardar()});
@@ -652,37 +641,6 @@ function renderRes(){const C=ciclos(),L=LIBRE();
   $('#notas').innerHTML=C.map(c=>'<div class="el"><span>O'+c+'</span><input data-c="'+c+'" value="'+esc(T.notas[c]||'')+'" placeholder="Nota"></div>').join('');
   $('#notas').querySelectorAll('input').forEach(i=>i.oninput=()=>{T.notas[i.dataset.c]=i.value;guardar()})}
 $('#selPrec').onchange=e=>{T.prec=+e.target.value;guardar();renderRes()};
-let supSel=0;
-function renderEstudio(){const E=calcEstudio(T),L=LIBRE(),u=UN().t;
-  document.querySelectorAll('#segSexo button').forEach(b=>b.classList.toggle('on',(T.sexo||'H')===b.dataset.v));
-  let h='<table><tr><th>'+(L?'Actividad':'Elemento')+'</th><th>n</th><th>TO</th><th>V %</th><th>TN</th><th>S %</th><th>TE</th><th>Veces/obs</th><th>TE/obs</th></tr>';
-  E.filas.forEach(f=>{const nul=x=>x==null?'—':f2(x);
-    h+='<tr><td>'+esc(f.nm)+'</td><td>'+f.n+(f.n<f.nTot?'<span class="mut">/'+f.nTot+'</span>':'')+'</td><td>'+nul(f.to)+'</td>'+
-      '<td>'+(f.i==null?'—':'<input class="num" type="number" min="1" max="200" step="5" data-val="'+f.i+'" value="'+f.v+'">')+'</td><td>'+nul(f.tn)+'</td>'+
-      '<td>'+(f.i==null?'—':'<button class="sup" data-sup="'+f.i+'">'+(f.s==null?'—':f.s)+'</button>')+'</td><td><b>'+nul(f.te)+'</b></td>'+
-      '<td>'+(f.veces==null?'—':f.veces.toFixed(1))+'</td><td>'+nul(f.teObs)+'</td></tr>'});
-  h+='<tr><th colspan="8" style="text-align:left">Tiempo estándar por observación ['+u+']</th><th>'+(E.nc?f2(E.total):'—')+'</th></tr></table>';
-  $('#estudio').innerHTML=h;
-  $('#estudio').querySelectorAll('input[data-val]').forEach(i=>i.onchange=()=>{const v=Math.max(1,Math.min(200,+i.value||100));estDe(T,+i.dataset.val).v=v;guardar();setTimeout(renderRes,0)});   // diferido: evita redibujar durante el blur
-  $('#estudio').querySelectorAll('button[data-sup]').forEach(b=>b.onclick=()=>{supSel=+b.dataset.sup;renderSup();$('#supAct').scrollIntoView({behavior:'smooth',block:'start'})});
-  renderSup()}
-function renderSup(){const conC=T.elementos.map((n,i)=>i).filter(i=>T.cortes.some(c=>c.el===i));
-  if(!conC.length){$('#supAct').innerHTML='';$('#supEd').innerHTML='';return}
-  if(!conC.includes(supSel))supSel=conC[0];
-  $('#supAct').innerHTML=conC.map(i=>'<option value="'+i+'"'+(i===supSel?' selected':'')+'>'+esc(T.elementos[i])+'</option>').join('');
-  const e=estDe(T,supSel),col=T.sexo==='M'?2:1,sp=supDe(T,supSel),pct=v=>v==null?'—':v+' %';
-  let h='';OIT.forEach(c=>{const j=c.fijo?0:(e.s[c.k]||0);
-    h+='<div class="supfila"><span>'+c.n+'</span>'+(c.fijo?'<span class="mut">Constante</span>':
-      '<select data-k="'+c.k+'">'+c.o.map((o,x)=>'<option value="'+x+'"'+(x===j?' selected':'')+(o[col]==null?' disabled':'')+'>'+o[0]+' — '+(o[col]==null?'no corresponde':o[col]+' %')+'</option>').join('')+'</select>')+
-      '<b>'+pct(sp.det[c.k])+'</b></div>'});
-  h+='<div class="supfila tot"><span>Total suplementos (S)</span><span></span><b>'+pct(sp.tot)+'</b></div>';
-  $('#supEd').innerHTML=h;
-  $('#supEd').querySelectorAll('select').forEach(x=>x.onchange=()=>{estDe(T,supSel).s[x.dataset.k]=+x.value;guardar();renderEstudio()})}
-$('#supAct').onchange=e=>{supSel=+e.target.value;renderSup()};
-$('#bSupTodas').onclick=()=>{const s=JSON.stringify(estDe(T,supSel).s);
-  if(!confirm('¿Copiar los suplementos de "'+T.elementos[supSel]+'" a todas las actividades? (la valoración no se toca)'))return;
-  T.elementos.forEach((_,i)=>{estDe(T,i).s=JSON.parse(s)});guardar();renderEstudio();toast('Suplementos aplicados a todas')};
-document.querySelectorAll('#segSexo button').forEach(b=>b.onclick=()=>{T.sexo=b.dataset.v;guardar();renderEstudio()});
 
 /* ---------- Archivo / CSV ---------- */
 function aCSV(t){const XL=A.csv!=='std',SEP=XL?';':',',u=UN();
@@ -720,13 +678,14 @@ function aXLSX(t){
   put(r,0,'Dato',2);put(r,1,'Detalle',2);r++;
   const NC=E.nc,dat=[['Estudio',t.cab.estudio],['Máquina / puesto',t.cab.maquina],['Producto / PN',t.cab.producto],['Operario',t.cab.operario],['Observador',t.cab.observador],
     ['Turno',t.cab.turno],['Fecha',t.cab.fecha],['Modo de toma',t.modo==='libre'?'Libre':'Secuencial'],['Observaciones cerradas',NC],['Precisión N\' (± %)',t.prec||5],
-    ['Unidad de tiempo',u.t],['Suplementos (tabla OIT)',t.sexo==='M'?'Mujeres':'Hombres']];
-  let rNC,rPR;dat.forEach(([a,b])=>{put(r,0,a);put(r,1,b??'',typeof b==='number'?7:0);if(a==='Observaciones cerradas')rNC=r;if(a.startsWith('Precisión'))rPR=r;r++});
+    ['Unidad de tiempo',u.t],['Suplementos: tabla OIT de',t.sexo==='M'?'Mujeres':'Hombres']];
+  let rNC,rPR,rSX;dat.forEach(([a,b])=>{put(r,0,a);put(r,1,b??'',typeof b==='number'?7:0);if(a==='Observaciones cerradas')rNC=r;if(a.startsWith('Precisión'))rPR=r;if(a.startsWith('Suplementos'))rSX=r;r++});
+  const nOpc=OIT.reduce((a,c)=>a+c.o.length,0);
   r++;put(r,0,'TIEMPO ESTÁNDAR POR ACTIVIDAD ['+u.t+']',3);r++;
   const H=['Actividad','n','TO','Valoración %','TN'].concat(OIT.map(c=>c.c)).concat(['S %','TE','Veces/obs','TE/obs','N\'','Estado']);
   H.forEach((h,c)=>put(r,c,h,2));const rH=r;r++;
-  const nAct=E.filas.length,r0=r,r1=r0+nAct-1,rTot=r1+1,nNotas=7,rDT=rTot+2+nNotas+1,rD0=rDT+2,orden=ordenados(t),rD1=rD0+Math.max(1,orden.length)-1;
-  const ACT=`$A$${rD0}:$A$${rD1}`,OBS=`$B$${rD0}:$B$${rD1}`,TT=`$G$${rD0}:$G$${rD1}`,EXC=`$J$${rD0}:$J$${rD1}`,NCc=`$B$${rNC}`,PRC=`$B$${rPR}`;
+  const nAct=E.filas.length,r0=r,r1=r0+nAct-1,rTot=r1+1,nNotas=7,rOT=rTot+2+nNotas+1,rDT=rOT+2+nOpc+1,rD0=rDT+2,orden=ordenados(t),rD1=rD0+Math.max(1,orden.length)-1;
+  const ACT=`$A$${rD0}:$A$${rD1}`,OBS=`$B$${rD0}:$B$${rD1}`,TT=`$G$${rD0}:$G$${rD1}`,EXC=`$J$${rD0}:$J$${rD1}`,NCc=`$B$${rNC}`,PRC=`$B$${rPR}`,SX=`$B$${rSX}`;
   const cS=5+OIT.length,cTE=cS+1,cV=cS+2,cTO=cS+3,cN=cS+4,cEs=cS+5,L=colL;
   E.filas.forEach((f,j)=>{const R=r0+j,A=`$A${R}`;
     put(R,0,f.nm);
@@ -734,7 +693,7 @@ function aXLSX(t){
     put(R,2,tx(f.to),fT,`IFERROR(AVERAGEIFS(${TT},${ACT},${A},${EXC},"<>Sí"),"")`);
     put(R,3,f.v,6);
     put(R,4,tx(f.tn),fT,`IF(C${R}="","",C${R}*D${R}/100)`);
-    OIT.forEach((c,x)=>put(R,5+x,f.det[c.k]??0,6));
+    OIT.forEach((c,x)=>c.fijo?put(R,5+x,f.det[c.k]??c.o[0][1],7,`IF(${SX}="Mujeres",${c.o[0][2]},${c.o[0][1]})`):put(R,5+x,f.det[c.k]??0,6));
     put(R,cS,f.s,7,`SUM(${L(5)}${R}:${L(cS-1)}${R})`);
     put(R,cTE,tx(f.te),fT,`IF(E${R}="","",E${R}*(1+${L(cS)}${R}/100))`);
     put(R,cV,f.veces,4,`IF(${NCc}>0,COUNTIFS(${ACT},${A},${OBS},"<="&${NCc})/${NCc},"")`);
@@ -748,10 +707,13 @@ function aXLSX(t){
     'Fórmulas: TO = media de las lecturas no excluidas · TN = TO × V / 100 · TE = TN × (1 + S / 100) · TE/obs = TE × veces por observación.',
     'N\' = [ (z / k) · √( n · Σx² − (Σx)² ) / Σx ]², con z = 2 (≈ 95 % de confianza) y k = precisión; n = lecturas válidas.',
     'Suplementos: OIT, Introducción al estudio del trabajo, 2.ª ed. (tabla de ejemplo, sin valor normativo). "No aplica" = 0 %.',
-    'Lecturas con "Excluida = Sí" (atípicas) no entran en TO, n ni N\'; sí cuentan en veces por observación (la actividad ocurrió).',
+    'Lecturas con "Excluida = Sí" (atípicas) no entran en TO, n ni N\'; sí cuentan en veces por observación. "Excluida" se puede cambiar (Sí / No).',
     'Veces/obs y TE/obs: sobre las observaciones cerradas. Ritmo obs.: L = lento, N = normal, R = rápido (referencia del observador).',
-    'Celdas amarillas: datos editables (valoración y suplementos). La columna "Excluida" acepta Sí / No; todo se recalcula al cambiarlos.',
+    'A completar (celdas amarillas): valoración y cada suplemento variable (lista con los % de la tabla OIT de abajo). Los constantes salen de "Hombres/Mujeres" (arriba).',
     'Generado con Toma de Tiempos v'+VERSION+'.'].forEach(n=>{put(rn,0,n,9);rn++});
+  put(rOT,0,'TABLA DE SUPLEMENTOS OIT (referencia, %)',3);
+  ['Concepto','Condición','Hombres','Mujeres'].forEach((h,c)=>put(rOT+1,c===0?0:c===1?1:c+1,h,2));
+  let ro=rOT+2;OIT.forEach(c=>c.o.forEach((o,x)=>{if(!x)put(ro,0,c.n+(c.fijo?' (constante)':''),3);put(ro,1,o[0]);put(ro,3,o[1],7);put(ro,4,o[2]==null?'---':o[2],o[2]==null?0:7);ro++}));
   put(rDT,0,'DETALLE DE LAS MEDICIONES',3);
   ['Actividad','Obs','Orden','Rep','Inicio','Fin','Tiempo ['+u.t+']','Pausa ['+u.t+']','Ritmo obs.','Excluida','Detalle','Motivo pausa','Nota obs.'].forEach((h,c)=>put(rDT+1,c,h,2));
   let prev=null,ord=0;orden.forEach(({c},j)=>{if(c.ciclo!==prev){prev=c.ciclo;ord=0}ord++;const R=rD0+j;
@@ -767,7 +729,12 @@ function aXLSX(t){
   const sd=Object.keys(filas).map(Number).sort((a,b)=>a-b).map(R=>`<row r="${R}">`+Object.keys(filas[R]).map(Number).sort((a,b)=>a-b).map(c=>celda(R,c,filas[R][c])).join('')+'</row>').join('');
   const W=[34,9,10,12,10].concat(OIT.map(()=>11)).concat([8,10,10,10,7,12]);
   const cols='<cols>'+W.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join('')+'</cols>';
-  const dv=orden.length?`<dataValidations count="1"><dataValidation type="list" allowBlank="1" sqref="J${rD0}:J${rD1}"><formula1>"Sí,No"</formula1></dataValidation></dataValidations>`:'';
+  const vals=[`<dataValidation type="list" allowBlank="1" sqref="B${rSX}"><formula1>"Hombres,Mujeres"</formula1></dataValidation>`];
+  if(orden.length)vals.push(`<dataValidation type="list" allowBlank="1" sqref="J${rD0}:J${rD1}"><formula1>"Sí,No"</formula1></dataValidation>`);
+  if(nAct)OIT.forEach((c,x)=>{if(c.fijo)return;
+    const l=[...new Set(c.o.flatMap(o=>[o[1],o[2]]).filter(v=>v!=null))].sort((a,b)=>a-b).join(',');
+    vals.push(`<dataValidation type="list" errorStyle="warning" allowBlank="1" showErrorMessage="1" error="Valor fuera de la tabla OIT" sqref="${colL(5+x)}${r0}:${colL(5+x)}${r1}"><formula1>"${l}"</formula1></dataValidation>`)});
+  const dv=`<dataValidations count="${vals.length}">${vals.join('')}</dataValidations>`;
   const hoja=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0" zoomScale="100"/></sheetViews>${cols}<sheetData>${sd}</sheetData>${dv}<pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/><pageSetup orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>`;
   const estilos=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
 <numFmts count="1"><numFmt numFmtId="164" formatCode="0.0000"/></numFmts>

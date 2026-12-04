@@ -22,13 +22,16 @@ Teclado (notebook): Espacio/Enter = corte · P = pausa · Ctrl+Z = deshacer · e
 
 En modo libre las actividades se pueden borrar y reordenar aunque ya tengan cortes (los cortes de una actividad borrada quedan "sin nombre"). En la botonera, **mantener apretado un botón y arrastrarlo** sobre otro cambia el orden; una pulsación larga nunca registra un corte.
 
-## Estudio de tiempos y Excel
+## Excel para el estudio de tiempos
 
-En **Resultados → Estudio de tiempos**, por actividad: TO (media de las lecturas no excluidas), valoración V %, TN = TO × V/100, suplementos S % y **TE = TN × (1 + S/100)**; además veces por observación y TE por observación (total = tiempo estándar del ciclo).
+La app solo toma los tiempos. **Archivo → Exportar Excel** (o *Excel* en el historial) arma una hoja *Estudio* para completar en la PC:
 
-- **Suplementos (OIT):** por actividad se elige la condición de cada concepto de la tabla de la OIT (*Introducción al estudio del trabajo*, 2.ª ed., ejemplo sin valor normativo); los constantes (necesidades personales y fatiga base) se suman siempre. Tabla de Hombres o Mujeres según la toma.
-- **Atípicos:** en *Detalle de cortes*, la casilla **Excl.** saca una lectura de medias, N' y TE (queda registrada). La marca **?** señala lecturas fuera de 1,5 × RIC de su actividad; es solo un aviso.
-- **Exportar Excel** (Archivo o historial): una hoja *Estudio* con encabezado Dato/Detalle, el tiempo estándar por actividad **con fórmulas** (valoración, suplementos y columna "Excluida" editables: se recalcula todo) y el detalle de las mediciones. Se genera sin librerías, también sin conexión.
+- Encabezado Dato/Detalle (incluye *Suplementos: tabla OIT de Hombres/Mujeres*, con lista).
+- **Tiempo estándar por actividad**, con fórmulas: TO (media de lecturas no excluidas) → **Valoración %** → TN = TO × V/100 → suplementos → S % → **TE = TN × (1 + S/100)**, veces/obs, TE/obs, N' y estado. Celdas amarillas a completar: valoración (100 por defecto) y cada suplemento variable, con **lista desplegable de los % de la tabla OIT**; los constantes salen solos según Hombres/Mujeres.
+- **Tabla de suplementos OIT** de referencia (OIT, *Introducción al estudio del trabajo*, 2.ª ed., ejemplo sin valor normativo).
+- **Detalle de las mediciones**, con la columna *Excluida* (Sí / No) editable: todo se recalcula.
+
+**Atípicos:** en la app, *Resultados → Detalle de cortes → Excl.* (la marca **?** señala lecturas fuera de 1,5 × RIC; es solo un aviso). También se puede cambiar después en el Excel.
 
 ## Ajustes (⚙)
 
