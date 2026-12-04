@@ -57,6 +57,7 @@ jobs:
         with:
           name: toma_tiempos-${{ steps.ver.outputs.name }}
           path: out/*
+          retention-days: 7   # APK de prueba: no ocupar espacio de más (las versiones quedan en Releases)
 
       - name: Publicar release
         if: steps.ver.outputs.publicar == 'true'
