@@ -1,0 +1,935 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Toma de Tiempos</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Tiempos">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="theme-color" content="#1b2a38">
+<style>
+/* Paleta sobria: azul pizarra + un solo acento celeste (--amb = acento). Sin redondeos grandes ni tarjetas. */
+:root{--bg:#eceeef;--fg:#16202a;--mut:#5a6570;--line:#c6cdd3;--card:#f8f9fa;--btn:#d9dfe4;--acc:#1b2a38;--accfg:#eef3f7;
+  --amb:#2f86cf;--ambfg:#ffffff;--warn:#a35a06;--disp:#121b24;--dispfg:#eef3f7;--dispmut:#8796a4}
+/* Tema: automático (según el sistema), claro u oscuro (Ajustes) */
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0d1217;--fg:#e3e9ee;--mut:#8593a0;--line:#26323d;--card:#141b22;--btn:#212c37;--acc:#18232e;--accfg:#e3e9ee;
+  --amb:#4aa3e6;--ambfg:#0b1117;--warn:#e3a243;--disp:#070b0f;--dispfg:#eef3f7;--dispmut:#71808d;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#0d1217;--fg:#e3e9ee;--mut:#8593a0;--line:#26323d;--card:#141b22;--btn:#212c37;--acc:#18232e;--accfg:#e3e9ee;
+  --amb:#4aa3e6;--ambfg:#0b1117;--warn:#e3a243;--disp:#070b0f;--dispfg:#eef3f7;--dispmut:#71808d;color-scheme:dark}
+:root[data-theme=light]{color-scheme:light}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
+
+/* Barra superior: pestañas con subrayado */
+nav{display:flex;padding:0 4px;background:var(--acc);position:sticky;top:0;z-index:5}
+nav button{flex:1;padding:14px 4px 11px;background:none;border:0;border-bottom:3px solid transparent;border-radius:0;color:var(--dispmut);
+  font-size:13px;font-weight:700;letter-spacing:.07em;text-transform:uppercase}
+nav button.on{color:var(--accfg);border-bottom-color:var(--amb)}
+nav .ptag{flex:0 0 auto;min-width:40px;background:var(--amb);color:var(--ambfg);border-bottom-color:var(--amb);font-size:15px}
+nav .ptag:disabled{opacity:1}
+nav #bDividir,nav #bAjustes{flex:0 0 auto;min-width:48px;font-size:18px;letter-spacing:0;text-transform:none}
+.ajf{display:grid;grid-template-columns:170px 1fr;gap:6px 12px;align-items:center;margin:10px 0}
+.ajf>label{font-size:14px}
+.ajf .nota{grid-column:2;font-size:12px;color:var(--mut);margin-top:-2px}
+.seg{display:flex;gap:2px}
+.seg button{flex:1;border-radius:0;padding:10px 6px;font-size:14px}
+.seg button:first-child{border-radius:3px 0 0 3px}.seg button:last-child{border-radius:0 3px 3px 0}
+.seg button.on{background:var(--acc);color:var(--accfg)}
+@media (max-width:560px){.ajf{grid-template-columns:1fr}.ajf .nota{grid-column:1}}
+main{max-width:900px;margin:0 auto;padding:12px 16px 40px}
+
+/* Controles */
+button{font:inherit;color:var(--fg);background:var(--btn);border:0;border-radius:3px;padding:11px 12px;cursor:pointer;touch-action:manipulation}
+button:active{filter:brightness(.9)}
+button:disabled{opacity:.38}
+button.pri{background:var(--acc);color:var(--accfg)}
+input,select{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:2px;padding:8px;width:100%}
+input:focus,select:focus{outline:2px solid var(--amb);outline-offset:-1px}
+h2{font-size:12px;text-transform:uppercase;letter-spacing:.09em;color:var(--mut);margin:24px 0 8px;font-weight:700;padding-bottom:5px;border-bottom:1px solid var(--line)}
+.mut{color:var(--mut)}
+.fila{display:flex;gap:6px;margin:8px 0}
+.fila>*{flex:1}
+
+/* Aviso de actualización */
+.aviso{display:flex;align-items:center;gap:8px;background:var(--amb);color:var(--ambfg);padding:8px 10px;margin:0 0 10px;font-weight:600;font-size:14px}
+.aviso span{flex:1}
+.aviso button{background:var(--acc);color:var(--accfg);padding:7px 12px}
+.aviso button+button{background:transparent;color:var(--ambfg);padding:7px 9px}
+
+/* Toma: visor tipo instrumento */
+.visor{background:var(--disp);color:var(--dispfg);border-radius:3px;padding:11px 14px 10px}
+.estado{color:var(--dispmut);font-size:12px;letter-spacing:.07em;text-transform:uppercase;display:flex;align-items:center;gap:8px}
+.estado::before{content:"";width:9px;height:9px;border-radius:50%;background:#3d4b58;flex:0 0 auto}
+.visor[data-e=running] .estado::before{background:var(--amb)}
+.visor[data-e=paused] .estado::before{background:var(--amb);animation:parpadeo 1s steps(1) infinite}
+@keyframes parpadeo{50%{opacity:.15}}
+.elem{font-size:24px;font-weight:600;margin:6px 0 0;min-height:32px}
+.sig{color:var(--dispmut);font-size:13px;min-height:18px}
+.crono{font:300 76px/1 system-ui,-apple-system,Roboto,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.02em;text-align:center;margin:12px 0 8px}
+.tot{text-align:center;color:var(--dispmut);font-size:13px;font-variant-numeric:tabular-nums}
+.big{width:100%;height:28vh;min-height:140px;font-size:32px;font-weight:700;letter-spacing:.08em;margin-top:8px;border-radius:3px}
+#bBig.corte{background:var(--amb);color:var(--ambfg)}
+.big.chico{height:auto;min-height:58px;font-size:17px;letter-spacing:.05em}
+.pausabox{border-left:4px solid var(--warn);background:var(--card);color:var(--warn);padding:8px 10px;margin:8px 0}
+.chk{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--mut);margin-top:10px}
+.chk input{width:auto;accent-color:var(--acc)}
+.ult{font:12px/1.55 ui-monospace,"Roboto Mono",Consolas,monospace;color:var(--mut);margin-top:10px}
+
+/* Botonera del modo libre */
+.paleta{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;margin-top:6px}
+.paleta button{min-height:86px;font-size:16px;font-weight:600;white-space:normal;line-height:1.2;text-align:left;padding:10px 12px;
+  background:var(--card);border-left:4px solid var(--acc);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.paleta button .cnt{display:block;margin-top:4px;font-size:12px;font-weight:400;color:var(--mut)}
+.paleta button.nueva{background:transparent;border:1px dashed var(--mut);color:var(--mut);text-align:center}
+.paleta button.off{opacity:.5}
+.paleta button.arrastrando{opacity:.45;outline:2px dashed var(--fg);outline-offset:-2px}
+.paleta button.destino{outline:3px solid var(--amb);outline-offset:-3px}
+body.arrastre{user-select:none;-webkit-user-select:none}
+.ultbox{border-left:4px solid var(--line);padding:8px 10px;margin-top:10px;background:var(--card)}
+.ultbox span{display:block;font-size:12px;color:var(--mut);margin-bottom:5px}
+
+/* Datos */
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px}
+.grid label{display:block;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);margin-bottom:2px}
+.el{display:flex;gap:5px;margin:5px 0;align-items:center}
+.el span{width:24px;text-align:right;color:var(--mut);font-variant-numeric:tabular-nums}
+.el button{padding:9px 11px}
+.sel.on{background:var(--acc);color:var(--accfg)}
+
+/* Resultados */
+.tw{overflow-x:auto;border-top:2px solid var(--fg);border-bottom:1px solid var(--line);background:var(--card)}
+table{border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums;width:100%}
+th,td{border-bottom:1px solid var(--line);padding:6px 7px;text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left;position:sticky;left:0;background:var(--card)}
+th{color:var(--mut);font-weight:700;font-size:11px;letter-spacing:.05em;text-transform:uppercase}
+td select{width:auto;padding:2px;font-size:12px}
+td input.det{min-width:200px;padding:4px 6px;font-size:13px}
+.p{color:var(--warn);font-size:11px}
+tr.exc td,td.exc{color:var(--mut);text-decoration:line-through}
+tr.exc td select,tr.exc td input{text-decoration:none}
+.sosp{color:var(--warn);font-weight:700;margin-left:3px;cursor:help}
+td input.num{width:64px;padding:3px 5px;text-align:right}
+td button.sup{padding:4px 10px;font-size:13px}
+.supfila{display:grid;grid-template-columns:1fr minmax(0,1.4fr) 54px;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line);font-size:14px}
+.supfila b{text-align:right;font-variant-numeric:tabular-nums}
+.supfila.tot{border-bottom:2px solid var(--fg);font-weight:700;color:var(--fg)}
+.supfila.tot *{color:var(--fg);opacity:1}
+@media (max-width:560px){.supfila{grid-template-columns:1fr 54px}.supfila select{grid-column:1/3;grid-row:2}}
+.lista .it{display:flex;gap:5px;align-items:center;border-bottom:1px solid var(--line);padding:9px 0}
+.lista .it div{flex:1}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--acc);color:var(--accfg);padding:9px 14px;border-radius:2px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw}
+.toast.on{opacity:.95}
+
+/* Pantalla dividida (documento principal) */
+body.div-on>nav,body.div-on>main{display:none}
+#dividida{position:fixed;inset:0;display:flex;flex-direction:column;background:var(--bg)}
+.divbar{display:flex;align-items:center;gap:8px;padding:5px 8px;background:var(--acc);font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--dispmut)}
+.divbar span{flex:1}
+.divbar button{padding:6px 14px;background:transparent;color:var(--accfg);border:1px solid var(--dispmut);font-size:12px;letter-spacing:.06em;text-transform:uppercase}
+.divpaneles{flex:1;display:flex;flex-direction:row;min-height:0}
+.divpaneles iframe{flex:1;border:0;min-width:0;min-height:0;width:100%;height:100%;background:var(--bg)}
+.divpaneles iframe+iframe{border-left:4px solid var(--acc)}
+@media (orientation:portrait){.divpaneles{flex-direction:column}.divpaneles iframe+iframe{border-left:0;border-top:4px solid var(--acc)}}
+/* Dentro de un panel: más compacto */
+html.panel main{padding:8px 10px 30px}
+html.panel nav button{padding:11px 2px 9px;font-size:12px}
+html.panel .crono{font-size:52px;margin:8px 0 4px}
+html.panel .elem{font-size:19px;min-height:25px}
+html.panel .big{height:19vh;min-height:88px;font-size:26px}
+html.panel .big.chico{height:auto;min-height:52px;font-size:15px}
+html.panel .paleta{grid-template-columns:repeat(auto-fill,minmax(120px,1fr))}
+html.panel .paleta button{min-height:70px;font-size:14px}
+</style>
+</head>
+<body>
+<nav>
+  <button class="ptag" id="pTag" hidden disabled></button>
+  <button data-t="toma">Toma</button>
+  <button data-t="datos">Datos</button>
+  <button data-t="res">Resultados</button>
+  <button data-t="arch">Archivo</button>
+  <button id="bAjustes" data-t="aj" title="Ajustes">⚙</button>
+  <button id="bDividir" title="Pantalla dividida: dos tomas a la vez">⧉</button>
+</nav>
+<main>
+<div class="aviso" id="aviso" hidden><span id="avisoTxt"></span><button id="bAvisoDesc">Descargar</button><button id="bAvisoX" aria-label="Cerrar">✕</button></div>
+
+<section id="v-toma">
+  <div class="visor" id="visor">
+    <div class="estado" id="tEstado"></div>
+    <div class="elem" id="tElem"></div>
+    <div class="sig" id="tSig"></div>
+    <div class="crono" id="tCrono">0:00.0</div>
+    <div class="tot" id="tTot"></div>
+    <div class="tot" id="tNec" style="font-size:12px;margin-top:4px"></div>
+  </div>
+  <button id="bBig" class="big pri">INICIAR</button>
+  <div id="paleta" class="paleta" hidden></div>
+  <div id="pausaBox" class="pausabox" hidden>
+    En pausa — este tiempo no se suma al elemento.
+    <input id="pMotivo" placeholder="Motivo (opcional)" style="margin-top:6px">
+  </div>
+  <div class="fila">
+    <button id="bPausa">Pausa</button>
+    <button id="bUndo">Deshacer corte</button>
+    <button id="bFin">Finalizar</button>
+  </div>
+  <div class="fila" id="filaFinObs" hidden><button id="bFinObs">Fin de observación</button></div>
+  <div id="ultBox" class="ultbox" hidden><span id="ultTxt"></span>
+    <div style="display:flex;gap:6px"><input id="ultCant" type="number" min="1" step="1" inputmode="numeric" title="Cantidad de unidades de este corte (ej. correas de la caja)" placeholder="Cant." style="flex:0 0 92px">
+    <input id="ultDet" placeholder="Detalle del último corte (se puede dictar con el micrófono del teclado)"></div></div>
+  <label class="chk"><input type="checkbox" id="cEnc"> <span id="encTxt"></span></label>
+  <div id="tUlt" class="ult"></div>
+</section>
+
+<section id="v-datos" hidden>
+  <h2>Encabezado</h2>
+  <div class="grid" id="cab"></div>
+  <h2>Modo</h2>
+  <div class="fila" id="modoSel"><button class="sel" data-m="sec">Secuencial</button><button class="sel" data-m="libre">Libre</button></div>
+  <p class="mut" id="modoTxt" style="font-size:12px;margin:0"></p>
+  <h2 id="elsTit">Desglose de elementos</h2>
+  <div id="els"></div>
+  <div class="fila"><button id="bAddEl">+ Agregar elemento</button></div>
+  <div id="lockMsg" class="mut" style="font-size:13px"></div>
+  <h2>Plantillas</h2>
+  <div class="fila"><select id="selTpl"></select><button id="bLoadTpl">Cargar</button></div>
+  <div class="fila"><button id="bSaveTpl">Guardar desglose como plantilla</button><button id="bDelTpl">Borrar plantilla</button></div>
+</section>
+
+<section id="v-res" hidden>
+  <h2 id="resTit">Tiempos por elemento [s]</h2>
+  <div class="tw" id="tabla"></div>
+  <p class="mut" style="font-size:12px" id="resNota"></p>
+  <h2>Observaciones necesarias</h2>
+  <div class="fila" style="align-items:center"><span class="mut" style="flex:0 0 auto">Precisión ±</span>
+    <select id="selPrec" style="flex:0 0 90px"><option value="5">5 %</option><option value="10">10 %</option></select>
+    <span class="mut" style="flex:1">nivel de confianza 95 %</span></div>
+  <p class="mut" style="font-size:12px;margin:4px 0">Método estadístico: N' = [ (z/k)·√(N·Σx² − (Σx)²) / Σx ]², con z = 2 (≈95 %) y k = precisión (z/k = 40 para ±5 %). N = observaciones tomadas, x = tiempo de cada observación.</p>
+  <h2>Notas por observación</h2>
+  <div id="notas"></div>
+  <h2>Detalle de cortes</h2>
+  <div class="tw" id="detalle"></div>
+  <p class="mut" style="font-size:12px">Val. (ritmo observado): L = lento · N = normal · R = rápido. <span class="p">p</span> = tramo con pausa descontada.
+    <b>Excl.</b> = lectura atípica: no entra en medias, N' ni tiempo estándar (queda registrada). <span class="sosp">?</span> = sospechosa según 1,5 × RIC (solo aviso; vos decidís).</p>
+</section>
+
+<section id="v-arch" hidden>
+  <h2>Toma actual</h2>
+  <div class="fila"><button class="pri" id="bGuardar">Guardar</button><button id="bXLSX">Exportar Excel</button><button id="bCSV">Exportar CSV</button></div>
+  <div class="fila" id="filaShare" hidden><button id="bShareX">Compartir Excel</button><button id="bShare">Compartir CSV</button></div>
+  <div class="fila"><button id="bNueva">Nueva toma</button><button id="bRepetir">Repetir toma</button></div>
+  <p class="mut" style="font-size:12px;margin:0">Nueva: en blanco (conserva observador y modo). Repetir: copia encabezado y desglose para seguir con el mismo puesto.</p>
+  <h2>Tomas guardadas</h2>
+  <div class="lista" id="hist"></div>
+  <h2>Respaldo</h2>
+  <p class="mut" style="font-size:12px;margin:0 0 6px">Un archivo .json con todas las tomas guardadas, la toma abierta y las plantillas. Restaurar agrega lo que falta; no borra nada de este dispositivo.</p>
+  <div class="fila"><button id="bResp">Respaldo completo</button><button id="bRest">Restaurar respaldo</button></div>
+  <input type="file" id="fRest" accept=".json,application/json" hidden>
+</section>
+
+<section id="v-aj" hidden>
+  <h2>Pantalla</h2>
+  <div class="ajf"><label>Tema</label><div class="seg" data-k="tema"><button data-v="auto">Automático</button><button data-v="light">Claro</button><button data-v="dark">Oscuro</button></div>
+    <div class="nota">Automático sigue el modo claro/oscuro del dispositivo.</div></div>
+  <div class="ajf"><label>Tamaño de texto</label><div class="seg" data-k="texto"><button data-v="100">Normal</button><button data-v="115">Grande</button><button data-v="130">Muy grande</button></div></div>
+  <div class="ajf"><label>Pantalla encendida</label><div class="seg" data-k="pantalla"><button data-v="toma">Durante la toma</button><button data-v="siempre">Siempre</button><button data-v="nunca">Nunca</button></div>
+    <div class="nota">Con la pantalla dividida queda encendida mientras esté dividida (salvo "Nunca").</div></div>
+  <h2>Al cortar</h2>
+  <div class="ajf"><label>Vibración</label><div class="seg" data-k="vibrar"><button data-v="true">Sí</button><button data-v="false">No</button></div></div>
+  <div class="ajf"><label>Sonido</label><div class="seg" data-k="sonido"><button data-v="true">Sí</button><button data-v="false">No</button></div>
+    <div class="nota">Un pitido corto en cada corte (útil si no mirás la pantalla).</div></div>
+  <h2>Tomas nuevas</h2>
+  <div class="ajf"><label>Observador</label><input id="ajObs" placeholder="Nombre que se carga solo en cada toma nueva"></div>
+  <div class="ajf"><label>Precisión de N'</label><div class="seg" data-k="prec"><button data-v="5">± 5 %</button><button data-v="10">± 10 %</button></div></div>
+  <div class="ajf"><label>Encadenar observaciones</label><div class="seg" data-k="encadenar"><button data-v="true">Sí</button><button data-v="false">No</button></div></div>
+  <h2>Resultados y CSV</h2>
+  <div class="ajf"><label>Unidad de tiempo</label><div class="seg" data-k="unidad"><button data-v="s">Segundos</button><button data-v="min">Minutos</button><button data-v="cmin">Cent. de minuto</button></div>
+    <div class="nota">Centésimas de minuto: 1 min = 100 cmin (1 cmin = 0,6 s). La lectura del cronómetro sigue en min:s.</div></div>
+  <div class="ajf"><label>Formato del CSV</label><div class="seg" data-k="csv"><button data-v="excel">Excel (; y coma)</button><button data-v="std">Estándar (, y punto)</button></div>
+    <div class="nota">Excel en español abre directo el primero. El estándar es más cómodo para leer con Python.</div></div>
+  <h2>Versión</h2>
+  <div class="fila"><button id="bActualizar">Buscar actualización</button></div>
+  <p class="mut" style="font-size:12px;margin:4px 0" id="autoTxt"></p>
+  <p class="mut" style="font-size:12px;margin-top:8px" id="verTxt"></p>
+</section>
+
+</main>
+<div class="toast" id="toast"></div>
+
+<script>
+const VERSION='1.8.0';
+/* Puente con la app Android (solo existe dentro de la APK; en el navegador AND = null) */
+const AND=(typeof window.Android==='object'&&window.Android)?window.Android:null;
+/* Pantalla dividida: el documento principal muestra dos iframes de esta misma página (#panel=A y #panel=B).
+   Cada panel es una toma independiente (su propia "toma actual"); historial y plantillas son compartidos. */
+const PANEL=(location.hash.match(/panel=([AB])/)||[])[1]||null;
+if(PANEL)document.documentElement.classList.add('panel');
+const LS_CUR=PANEL?'tt_actual_'+PANEL:'tt_actual',LS_HIST='tt_historial',LS_TPL='tt_plantillas',LS_DIV='tt_dividido';
+const CLAVES_ACTUAL=['tt_actual','tt_actual_A','tt_actual_B'];
+/* ¿Esa toma está abierta en otra pantalla (principal u otro panel)? Evita editar la misma toma en dos lugares */
+function abiertaEnOtro(id){return CLAVES_ACTUAL.filter(k=>k!==LS_CUR).some(k=>{const t=lsGet(k,null);return t&&t.id===id})}
+const $=s=>document.querySelector(s);
+const pad=(n,l=2)=>String(n).padStart(l,'0');
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function lsGet(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}}
+function lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}
+function hoy(){const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())}
+function fmtE(ms){ms=Math.max(0,ms);const d=Math.floor(ms/100)%10,s=Math.floor(ms/1000)%60,m=Math.floor(ms/60000);return m+':'+pad(s)+'.'+d}
+function fmtH(ts){const d=new Date(ts);return pad(d.getHours())+':'+pad(d.getMinutes())+':'+pad(d.getSeconds())}
+function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),1500)}
+const VAL={'':'','L':'Lento','N':'Normal','R':'Rápido'};
+const CAB=[['estudio','Estudio'],['maquina','Máquina / puesto'],['producto','Producto / PN'],['operario','Operario'],['observador','Observador'],['turno','Turno'],['fecha','Fecha']];
+
+/* ---------- Ajustes (compartidos por todas las pantallas y paneles) ---------- */
+const AJ_DEF={tema:'auto',texto:100,pantalla:'toma',vibrar:true,sonido:false,observador:'',prec:5,encadenar:true,unidad:'s',csv:'excel'};
+function leerAj(){return Object.assign({},AJ_DEF,lsGet('tt_ajustes',{}))}
+let A=leerAj();
+const UNID={s:{f:1,d:2,t:'s'},min:{f:1/60,d:4,t:'min'},cmin:{f:100/60,d:2,t:'cmin'}};
+const UN=()=>UNID[A.unidad]||UNID.s;
+/* Tiempo en segundos -> texto en la unidad elegida */
+function fU(seg){const u=UN();return (seg*u.f).toFixed(u.d)}
+function aplicarAj(){const h=document.documentElement;
+  if(A.tema==='auto')h.removeAttribute('data-theme');else h.dataset.theme=A.tema;
+  document.body.style.zoom=A.texto/100}
+function guardarAj(){lsSet('tt_ajustes',A);aplicarAj()}
+window.addEventListener('storage',e=>{if(e.key==='tt_ajustes'){A=leerAj();aplicarAj();render()}});   // los otros paneles se enteran
+
+function nuevaToma(){return{id:Date.now(),modo:'sec',
+  cab:{estudio:'',maquina:'',producto:'',operario:'',observador:'',turno:'',fecha:hoy()},
+  elementos:['Elemento 1'],cortes:[],pausas:[],notas:{},prec:A.prec,
+  rt:{estado:'idle',ciclo:1,el:0,elIni:0,pausaAcc:0,pausaIni:0,encadenar:A.encadenar,tomaIni:0,excl:0,finTs:0}}}
+
+let T=lsGet(LS_CUR,null)||(()=>{const t=nuevaToma();t.cab.observador=A.observador;return t})();
+function migrar(t){const r=t.rt;if(r.tomaIni==null)r.tomaIni=t.cortes.length?t.cortes[0].ini:0;
+  if(r.excl==null)r.excl=0;if(r.finTs==null)r.finTs=0;if(t.prec==null)t.prec=5;if(!t.modo)t.modo='sec';return t}
+migrar(T);
+function guardar(){lsSet(LS_CUR,T)}
+/* Modo secuencial: elementos fijos en orden. Modo libre: cada corte se asigna a una actividad de la botonera. */
+const LIBRE=()=>T.modo==='libre';
+/* Nombre del elemento/actividad de un corte (en modo libre puede quedar sin nombre: el = null) */
+function nomEl(t,c){return c.el==null?'(sin nombre)':(t.elementos[c.el]??'?')}
+/* N.º de repetición de esa actividad dentro de su observación (cada repetición se mide por separado) */
+function repDe(t,c){if(c.el==null)return '';return t.cortes.filter(x=>x.ciclo===c.ciclo&&x.el===c.el&&x.fin<=c.fin).length}
+/* Cortes en orden cronológico, con su índice original */
+function ordenados(t){return t.cortes.map((c,k)=>({c,k})).sort((a,b)=>a.c.ciclo-b.c.ciclo||a.c.fin-b.c.fin)}
+/* Los cortes guardan la posición del elemento: al mover o borrar se renumeran */
+function moverEl(de,a){const E=T.elementos;if(de===a||a<0||a>=E.length||de<0||de>=E.length)return;
+  const [x]=E.splice(de,1);E.splice(a,0,x);
+  const m=i=>{if(i==null)return i;if(i===de)return a;if(de<a&&i>de&&i<=a)return i-1;if(de>a&&i>=a&&i<de)return i+1;return i};
+  T.cortes.forEach(c=>c.el=m(c.el));T.pausas.forEach(p=>p.el=m(p.el));
+  if(T.est){while(T.est.length<E.length)T.est.push(null);const [y]=T.est.splice(de,1);T.est.splice(a,0,y)}}   // valoración/suplementos acompañan
+function borrarEl(i){T.elementos.splice(i,1);if(T.est)T.est.splice(i,1);
+  const m=j=>j==null?j:(j===i?null:(j>i?j-1:j));     // los cortes de la borrada quedan "sin nombre"
+  T.cortes.forEach(c=>c.el=m(c.el));T.pausas.forEach(p=>p.el=m(p.el))}
+/* ---------- Pantalla siempre encendida ---------- */
+let wl=null;
+function soltarWL(){if(PANEL||A.pantalla==='siempre')return;if(AND){try{AND.pantalla(false)}catch(e){}}if(wl){try{wl.release()}catch(e){}}}
+async function pedirWL(){if(PANEL||A.pantalla==='nunca')return;if(AND){try{AND.pantalla(true)}catch(e){}return}
+  try{if('wakeLock' in navigator&&!wl){wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>wl=null)}}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&(T.rt.estado!=='idle'||divEl))pedirWL()});
+
+/* ---------- Cronómetro ---------- */
+function tiempoActual(){const r=T.rt,now=Date.now();
+  if(r.estado==='running')return now-r.elIni-r.pausaAcc;
+  if(r.estado==='paused')return r.pausaIni-r.elIni-r.pausaAcc;
+  return 0}
+/* Lectura continua dentro de la observación (tomaIni = inicio de la observación actual, excl = sus pausas); vuelve a cero al empezar cada observación. Internamente el campo se llama 'ciclo' por compatibilidad con tomas guardadas */
+function lectura(){const r=T.rt;if(!r.tomaIni)return 0;
+  if(r.estado==='paused')return r.pausaIni-r.tomaIni-r.excl;
+  if(r.estado==='idle'||r.estado==='between')return r.finTs?r.finTs-r.tomaIni-r.excl:0;
+  return Date.now()-r.tomaIni-r.excl}
+
+function iniciar(){const r=T.rt;if(!LIBRE()&&!T.elementos.length){toast('Cargá el desglose en Datos');return}
+  if(r.estado!=='idle'&&r.estado!=='between')return;const now=Date.now();
+  r.tomaIni=now;r.excl=0;r.finTs=0;r.el=0;
+  r.estado='running';r.elIni=now;r.pausaAcc=0;pedirWL();guardar();render()}
+
+function cerrarObs(now){const r=T.rt;r.el=0;r.ciclo++;r.elIni=now;r.pausaAcc=0;
+  if(r.encadenar){r.tomaIni=now;r.excl=0;r.finTs=0}else{r.estado='between';r.finTs=now}
+  toast('Observación '+(r.ciclo-1)+' completa');respaldoAuto()}
+
+/* elL: en modo libre, índice de la actividad que terminó (null = sin nombre). ts: instante del toque */
+function corte(elL,ts){const r=T.rt;if(r.estado!=='running')return;const now=ts||Date.now();
+  const el=LIBRE()?(elL==null?null:elL):r.el;
+  T.cortes.push({ciclo:r.ciclo,el,ini:r.elIni,fin:now,ms:now-r.elIni-r.pausaAcc,pausaMs:r.pausaAcc,lect:now-r.tomaIni-r.excl,cIni:r.tomaIni,cExcl:r.excl,val:'',det:''});
+  r.pausaAcc=0;r.elIni=now;
+  if(!LIBRE()){r.el++;if(r.el>=T.elementos.length)cerrarObs(now)}
+  vib(35);pitido();
+  guardar();render()}
+
+/* Modo libre, "+ Nueva": el corte queda en el instante del toque; después se pide el nombre */
+function corteNueva(){const r=T.rt;if(r.estado!=='running')return;const ts=Date.now();
+  const n=prompt('Actividad que terminó (nueva):');if(n===null)return;const nm=n.trim();
+  if(!nm){corte(null,ts);return}
+  let i=T.elementos.findIndex(x=>x.trim().toLowerCase()===nm.toLowerCase());
+  if(i<0){T.elementos.push(nm);i=T.elementos.length-1}
+  corte(i,ts)}
+
+/* Modo libre: cierra la observación en el último corte (el tramo en curso se descarta) */
+function finObs(){const r=T.rt;if(!LIBRE()||r.estado!=='running')return;
+  const cs=T.cortes.filter(c=>c.ciclo===r.ciclo);if(!cs.length){toast('La observación no tiene cortes');return}
+  const cur=tiempoActual();
+  if(cur>3000&&!confirm('Se descarta el tramo en curso ('+(cur/1000).toFixed(1)+' s). ¿Cerrar la observación?'))return;
+  const last=cs[cs.length-1];
+  cerrarObs(Date.now());
+  if(r.estado==='between'){r.finTs=last.fin;r.excl=last.cExcl}
+  guardar();render()}
+
+function pausa(){const r=T.rt,now=Date.now();
+  if(r.estado==='running'){r.estado='paused';r.pausaIni=now;$('#pMotivo').value=''}
+  else if(r.estado==='paused'){r.pausaAcc+=now-r.pausaIni;r.excl+=now-r.pausaIni;
+    T.pausas.push({ciclo:r.ciclo,el:r.el,ini:r.pausaIni,fin:now,motivo:$('#pMotivo').value.trim()});
+    r.estado='running'}
+  guardar();render()}
+
+function deshacer(){const r=T.rt;if(!T.cortes.length||!(r.estado==='running'||r.estado==='between'))return;
+  const c=T.cortes.pop(),extra=r.estado==='running'?r.pausaAcc:0;
+  T.pausas.forEach(p=>{if(p.ini>=c.fin){p.ciclo=c.ciclo;p.el=c.el}});
+  r.ciclo=c.ciclo;r.el=LIBRE()?0:c.el;r.elIni=c.ini;r.pausaAcc=c.pausaMs+extra;r.estado='running';
+  if(c.cIni!=null){r.tomaIni=c.cIni;r.excl=c.cExcl+extra;r.finTs=0}
+  toast('Corte deshecho: '+nomEl(T,c));guardar();render()}
+
+function finalizar(){const r=T.rt;if(r.estado==='idle')return;
+  if((r.estado==='running'||r.estado==='paused')&&!confirm('Se descarta el tramo en curso'+(LIBRE()?'':' ('+T.elementos[r.el]+')')+'. ¿Finalizar?'))return;
+  const now=Date.now();
+  if(r.estado==='paused'){T.pausas.push({ciclo:r.ciclo,el:r.el,ini:r.pausaIni,fin:now,motivo:$('#pMotivo').value.trim()+' (al finalizar)'});r.excl+=now-r.pausaIni}
+  if(T.cortes.some(c=>c.ciclo===r.ciclo)){r.ciclo++;r.el=0}
+  r.estado='idle';r.pausaAcc=0;r.finTs=now;
+  soltarWL();
+  guardar();render();respaldoAuto();toast('Toma detenida. Guardala en Archivo.')}
+
+$('#bBig').onclick=()=>{const e=T.rt.estado;if(e==='running')corte();else if(e==='paused')pausa();else iniciar()};
+$('#bPausa').onclick=pausa;$('#bUndo').onclick=deshacer;$('#bFin').onclick=finalizar;$('#bFinObs').onclick=finObs;
+$('#cEnc').onchange=e=>{T.rt.encadenar=e.target.checked;guardar()};
+$('#ultDet').oninput=e=>{const c=T.cortes[T.cortes.length-1];if(c){c.det=e.target.value;guardar()}};
+$('#ultCant').oninput=e=>{const c=T.cortes[T.cortes.length-1];if(c){const q=Math.max(1,Math.round(+e.target.value||1));c.q=q>1?q:undefined;guardar()}};
+/* Teclado (notebook): Espacio/Enter = corte · P = pausa · Ctrl+Z = deshacer · modo libre: 1–9 = actividad, N = nueva, F = fin de observación */
+document.addEventListener('keydown',e=>{if(tab!=='toma'||/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName))return;
+  if(e.code==='Space'||e.code==='Enter'){e.preventDefault();$('#bBig').click()}
+  else if((e.ctrlKey||e.metaKey)&&e.key==='z'){e.preventDefault();deshacer()}
+  else if(e.key==='p'||e.key==='P')pausa();
+  else if(LIBRE()&&/^[1-9]$/.test(e.key)){const i=+e.key-1;if(i<T.elementos.length)corte(i)}
+  else if(LIBRE()&&(e.key==='n'||e.key==='N')){e.preventDefault();corteNueva()}
+  else if(LIBRE()&&(e.key==='f'||e.key==='F'))finObs()});
+let actx=null;
+function pitido(){if(!A.sonido)return;try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();
+  const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=1500;g.gain.value=.12;
+  o.connect(g);g.connect(actx.destination);o.start();o.stop(actx.currentTime+.06)}catch(e){}}
+/* Botonera: mantener apretado ~0,45 s y arrastrar sobre otro botón para reordenar. Una pulsación larga nunca corta. */
+const arr={t:null,el:null,x:0,y:0,activo:false,supr:0,dest:null};
+function vib(ms){if(!A.vibrar)return;try{if(AND)AND.vibrar(ms);else if(navigator.vibrate)navigator.vibrate(ms)}catch(e){}}
+function arrIni(e,b){if(e.button>0)return;arr.el=b;arr.x=e.clientX;arr.y=e.clientY;arr.activo=false;arr.dest=null;
+  clearTimeout(arr.t);
+  arr.t=setTimeout(()=>{if(arr.el!==b)return;arr.activo=true;b.classList.add('arrastrando');document.body.classList.add('arrastre');vib(25)},450);
+  try{b.setPointerCapture(e.pointerId)}catch(_){}}
+document.addEventListener('pointermove',e=>{if(!arr.el)return;
+  if(!arr.activo){if(Math.hypot(e.clientX-arr.x,e.clientY-arr.y)>12){clearTimeout(arr.t);arr.el=null}return}
+  e.preventDefault();
+  const t=document.elementFromPoint(e.clientX,e.clientY),d=t&&t.closest?t.closest('#paleta button[data-i]'):null;
+  document.querySelectorAll('#paleta .destino').forEach(x=>x.classList.remove('destino'));
+  arr.dest=d&&d!==arr.el?d:null;if(arr.dest)arr.dest.classList.add('destino')},{passive:false});
+function arrFin(){clearTimeout(arr.t);if(!arr.el)return;
+  if(arr.activo){arr.supr=Date.now();   // anula solo el click que sigue a esta misma pulsación
+    if(arr.dest){moverEl(+arr.el.dataset.i,+arr.dest.dataset.i);guardar();vib(15)}
+    document.body.classList.remove('arrastre');arr.el=null;arr.activo=false;arr.dest=null;render();return}
+  arr.el=null}
+document.addEventListener('pointerup',arrFin);document.addEventListener('pointercancel',arrFin);
+document.addEventListener('touchmove',e=>{if(arr.activo)e.preventDefault()},{passive:false});
+document.addEventListener('contextmenu',e=>{if(e.target.closest&&e.target.closest('#paleta'))e.preventDefault()});
+
+function tick(){if(tab!=='toma')return;const r=T.rt,cur=tiempoActual();
+  $('#tCrono').textContent=fmtE(lectura());
+  const pz=T.pausas.reduce((a,p)=>a+(p.fin-p.ini),0)+(r.estado==='paused'?Date.now()-r.pausaIni:0);
+  $('#tTot').textContent=(LIBRE()?'Tramo en curso: ':'Elemento en curso: ')+fmtE(cur)+'   ·   Pausas: '+fmtE(pz)}
+setInterval(tick,100);
+
+function renderToma(){const r=T.rt,N=T.elementos.length,L=LIBRE(),act=r.estado==='running'||r.estado==='paused';
+  const nombres={idle:'Detenido',running:'Midiendo',paused:'EN PAUSA',between:'Entre observaciones'};
+  const cObs=T.cortes.filter(c=>c.ciclo===r.ciclo);
+  if(L){
+    $('#tEstado').textContent=nombres[r.estado]+' · Obs '+r.ciclo+' · '+cObs.length+' cortes';
+    $('#tElem').textContent=act?'Tramo '+(cObs.length+1):'Listo para observación '+r.ciclo;
+    $('#tSig').textContent=r.estado==='running'?'Tocá la actividad que terminó':'';
+  }else{
+    $('#tEstado').textContent=nombres[r.estado]+' · Obs '+r.ciclo+(N?' · Elemento '+(r.el+1)+'/'+N:'');
+    $('#tElem').textContent=act?T.elementos[r.el]:(N?'Listo para observación '+r.ciclo:'Sin elementos');
+    $('#tSig').textContent=N?('Sigue: '+(r.el+1<N?T.elementos[r.el+1]:(r.encadenar?'obs '+(r.ciclo+1)+' → '+T.elementos[0]:'fin de observación'))):'';
+  }
+  const b=$('#bBig');
+  b.textContent=r.estado==='running'?(L?'CORTE (sin nombre)':'CORTE'):r.estado==='paused'?'REANUDAR':'INICIAR OBS '+r.ciclo;
+  b.classList.toggle('chico',L);
+  b.classList.toggle('corte',r.estado==='running');
+  $('#visor').dataset.e=r.estado;
+  $('#paleta').hidden=!L;
+  if(L){const off=r.estado!=='running'?' off':'';
+    $('#paleta').innerHTML=T.elementos.map((n,i)=>{const k=cObs.filter(c=>c.el===i).length;
+      return '<button class="act'+off+'" data-i="'+i+'">'+esc(n)+'<span class="cnt">'+(k?'×'+k+' en esta obs':'&nbsp;')+'</span></button>'}).join('')+
+      '<button class="nueva'+off+'" data-nueva="1">+ Nueva</button>';
+    $('#paleta').querySelectorAll('button').forEach(x=>{
+      x.onclick=()=>{if(Date.now()-arr.supr<150)return;if(x.dataset.nueva)corteNueva();else corte(+x.dataset.i)};
+      if(x.dataset.i!=null)x.addEventListener('pointerdown',e=>arrIni(e,x))})}
+  $('#filaFinObs').hidden=!L;
+  $('#bFinObs').disabled=!(r.estado==='running'&&cObs.length);
+  $('#encTxt').textContent=L?'Encadenar observaciones (al tocar Fin de observación arranca la siguiente)':'Encadenar observaciones (al cortar el último elemento arranca la observación siguiente)';
+  $('#bPausa').textContent=r.estado==='paused'?'Reanudar':'Pausa';
+  $('#bPausa').disabled=!act;
+  $('#bUndo').disabled=!(T.cortes.length&&(r.estado==='running'||r.estado==='between'));
+  $('#bFin').disabled=r.estado==='idle';
+  $('#pausaBox').hidden=r.estado!=='paused';
+  $('#cEnc').checked=r.encadenar;
+  const u=T.cortes[T.cortes.length-1];$('#ultBox').hidden=!u;
+  if(u){$('#ultTxt').textContent='Último corte: O'+u.ciclo+' · '+nomEl(T,u)+(L&&u.el!=null?' #'+repDe(T,u):'')+' · '+fU(u.ms/1000)+' '+UN().t;
+    if(document.activeElement!==$('#ultDet'))$('#ultDet').value=u.det||'';if(document.activeElement!==$('#ultCant'))$('#ultCant').value=u.q||1}
+  $('#tUlt').innerHTML=T.cortes.slice(-6).reverse().map(c=>'O'+c.ciclo+' · '+esc(nomEl(T,c))+(L&&c.el!=null?' #'+repDe(T,c):'')+' · L '+(c.lect!=null?fmtE(c.lect):'—')+' · t '+fU(c.ms/1000)+' '+UN().t+(c.pausaMs?' (p)':'')+(c.det?' — '+esc(c.det):'')).join('<br>');
+  const ev=evalObs();
+  $('#tNec').textContent=ev?('Mediciones (mín.): '+ev.n+' · Necesarias (±'+T.prec+' %, 95 %): '+ev.max+(ev.max>ev.n?' · faltan '+(ev.max-ev.n)+' ('+ev.crit+')':' · OK')):'Observaciones necesarias: se calcula desde 2 mediciones';
+  tick()}
+/* ---------- Datos ---------- */
+function renderDatos(){
+  $('#cab').innerHTML=CAB.map(([k,l])=>'<div><label>'+l+'</label><input data-k="'+k+'" value="'+esc(T.cab[k])+'"'+(k==='fecha'?' type="date"':'')+'></div>').join('');
+  $('#cab').querySelectorAll('input').forEach(i=>i.oninput=()=>{T.cab[i.dataset.k]=i.value;guardar()});
+  const L=LIBRE(),hay=T.cortes.length>0,quieto=!hay&&T.rt.estado==='idle';
+  document.querySelectorAll('#modoSel button').forEach(b=>{b.classList.toggle('on',b.dataset.m===T.modo);b.disabled=!quieto&&b.dataset.m!==T.modo});
+  $('#modoTxt').textContent=L?'Sin desglose previo: cada corte se asigna tocando la actividad que terminó; las actividades nuevas se crean durante la toma con "+ Nueva". Cada repetición se mide por separado y se numera sola. La observación se cierra con "Fin de observación".'
+    :'Elementos fijos y en orden: cada corte pasa al elemento siguiente y la observación se cierra sola al cortar el último.';
+  $('#elsTit').textContent=L?'Actividades':'Desglose de elementos';
+  // Secuencial con cortes: estructura fija. Libre: siempre se puede mover/borrar (los cortes se renumeran)
+  const editable=L||!hay;
+  $('#els').innerHTML=T.elementos.length?T.elementos.map((n,i)=>'<div class="el"><span>'+(i+1)+'</span><input data-i="'+i+'" value="'+esc(n)+'">'+
+    (editable?'<button data-up="'+i+'">↑</button><button data-dn="'+i+'">↓</button><button data-rm="'+i+'">✕</button>':'')+'</div>').join('')
+    :(L?'<p class="mut" style="font-size:13px">Sin actividades cargadas: se crean durante la toma con "+ Nueva". También se pueden cargar algunas de antemano.</p>':'');
+  $('#els').querySelectorAll('input').forEach(i=>i.oninput=()=>{T.elementos[+i.dataset.i]=i.value;guardar()});
+  $('#els').querySelectorAll('button').forEach(b=>b.onclick=()=>{
+    if(b.dataset.up!=null){const i=+b.dataset.up;moverEl(i,i-1)}
+    else if(b.dataset.dn!=null){const i=+b.dataset.dn;moverEl(i,i+1)}
+    else if(b.dataset.rm!=null){const i=+b.dataset.rm,n=T.cortes.filter(c=>c.el===i).length;
+      if(n&&!confirm('"'+T.elementos[i]+'" tiene '+n+' corte(s). Si la borrás, esos cortes quedan "sin nombre" y se pueden reasignar en Resultados. ¿Borrar?'))return;
+      borrarEl(i)}
+    guardar();renderDatos()});
+  $('#bAddEl').textContent=L?'+ Agregar actividad':'+ Agregar elemento';
+  $('#bAddEl').disabled=hay&&!L;$('#bLoadTpl').disabled=hay;
+  $('#lockMsg').textContent=hay?(L?'Si borrás una actividad con cortes, esos cortes quedan "sin nombre". El orden también se cambia manteniendo apretado un botón de la botonera.'
+    :'Ya hay cortes registrados: el orden y la cantidad de elementos quedan fijos (los nombres se pueden corregir).'):'';
+  const tpl=lsGet(LS_TPL,{});
+  $('#selTpl').innerHTML='<option value="">— plantillas —</option>'+Object.keys(tpl).map(k=>'<option>'+esc(k)+'</option>').join('')}
+$('#modoSel').querySelectorAll('button').forEach(b=>b.onclick=()=>{const m=b.dataset.m;
+  if(m===T.modo||T.cortes.length||T.rt.estado!=='idle')return;T.modo=m;
+  if(m==='libre'&&T.elementos.length===1&&T.elementos[0]==='Elemento 1')T.elementos=[];
+  if(m==='sec'&&!T.elementos.length)T.elementos=['Elemento 1'];
+  guardar();renderDatos()});
+$('#bAddEl').onclick=()=>{T.elementos.push((LIBRE()?'Actividad ':'Elemento ')+(T.elementos.length+1));guardar();renderDatos()};
+$('#bSaveTpl').onclick=()=>{const n=prompt('Nombre de la plantilla:',T.cab.maquina||'');if(!n)return;const t=lsGet(LS_TPL,{});t[n]=T.elementos.slice();lsSet(LS_TPL,t);renderDatos();toast('Plantilla guardada')};
+$('#bLoadTpl').onclick=()=>{const n=$('#selTpl').value;if(!n)return;T.elementos=lsGet(LS_TPL,{})[n].slice();guardar();renderDatos()};
+$('#bDelTpl').onclick=()=>{const n=$('#selTpl').value;if(!n||!confirm('¿Borrar plantilla "'+n+'"?'))return;const t=lsGet(LS_TPL,{});delete t[n];lsSet(LS_TPL,t);renderDatos()};
+
+/* ---------- Resultados ---------- */
+function ciclos(){return [...new Set(T.cortes.map(c=>c.ciclo))].sort((a,b)=>a-b)}
+/* Método estadístico: N' = [ (z/k)·√(N·Σx² − (Σx)²) / Σx ]², z = 2 (≈95 %), k = precisión */
+/* ---------- Estudio de tiempos: valoración, suplementos (OIT) y tiempo estándar ---------- */
+/* Tabla OIT [opción, Hombres %, Mujeres %]. null = "---" en la tabla (no corresponde). "No aplica" (0 %) es la opción por defecto. */
+const OIT=[
+  {k:'pers',c:'Nec. personales',n:'Necesidades personales',fijo:1,o:[['Constante',5,7]]},
+  {k:'fat',c:'Fatiga base',n:'Base por fatiga',fijo:1,o:[['Constante',4,4]]},
+  {k:'pie',c:'De pie',n:'Trabajar de pie',o:[['No aplica',0,0],['Trabaja de pie',2,4]]},
+  {k:'post',c:'Postura',n:'Postura anormal',o:[['No aplica',0,0],['Ligeramente incómoda',0,1],['Incómoda (inclinado)',2,3],['Muy incómoda (echado, estirado)',7,7]]},
+  {k:'fza',c:'Fuerza',n:'Uso de fuerza / energía muscular (levantar, tirar, empujar)',o:[['No aplica',0,0],['2,5 kg',0,1],['5 kg',1,2],['10 kg',3,4],['25 kg',9,20],['35,5 kg',22,null]]},
+  {k:'ilum',c:'Iluminación',n:'Mala iluminación',o:[['No aplica',0,0],['Ligeramente por debajo de la potencia calculada',0,0],['Bastante por debajo',2,2],['Absolutamente insuficiente',5,5]]},
+  {k:'atm',c:'Cond. atmosf.',n:'Condiciones atmosféricas (índice de enfriamiento Kata)',o:[['No aplica',0,0],['Kata 16',0,0],['Kata 8',10,10],['Kata 4',45,45],['Kata 2',100,100]]},
+  {k:'conc',c:'Concentración',n:'Concentración intensa',o:[['No aplica',0,0],['Trabajos de cierta precisión',0,0],['Trabajos precisos o fatigosos',2,2],['Trabajos de gran precisión o muy fatigosos',5,5]]},
+  {k:'ruido',c:'Ruido',n:'Ruido',o:[['No aplica',0,0],['Continuo',0,0],['Intermitente y fuerte',2,2],['Intermitente y muy fuerte / estridente y fuerte',5,5]]},
+  {k:'tens',c:'Tensión mental',n:'Tensión mental',o:[['No aplica',0,0],['Proceso bastante complejo',1,1],['Proceso complejo o atención dividida entre muchos objetos',4,4],['Muy complejo',8,8]]},
+  {k:'mono',c:'Monotonía',n:'Monotonía',o:[['No aplica',0,0],['Trabajo algo monótono',0,0],['Trabajo bastante monótono',1,1],['Trabajo muy monótono',4,4]]},
+  {k:'tedio',c:'Tedio',n:'Tedio',o:[['No aplica',0,0],['Trabajo algo aburrido',0,0],['Trabajo bastante aburrido',2,1],['Trabajo muy aburrido',5,2]]}];
+/* Valoración y suplementos se completan en el Excel (en la PC). t.est (paralelo a t.elementos) solo existe en tomas de la v1.7.0. */
+function estDe(t,i){t.est=t.est||[];if(!t.est[i])t.est[i]={v:100,s:{}};return t.est[i]}
+function supDe(t,i){const e=(t.est&&t.est[i])||{v:100,s:{}},col=t.sexo==='M'?2:1,det={};let tot=0,ok=true;
+  OIT.forEach(c=>{const o=c.o[c.fijo?0:(e.s[c.k]||0)]||c.o[0],v=o[col];if(v==null){ok=false;det[c.k]=null}else{det[c.k]=v;tot+=v}});
+  return {tot:ok?tot:null,det,v:(e.v==null?100:e.v)}}
+const valida=c=>!c.exc;
+const cant=c=>c.q||1;                       // unidades del corte (por defecto 1)
+const tu=c=>c.ms/1000/cant(c);              // tiempo por unidad [s]
+/* Tiempo medio por unidad de un grupo de cortes = Σ tiempos / Σ cantidades (pondera por cantidad) */
+function toU(cs){const q=cs.reduce((a,c)=>a+cant(c),0);return q?cs.reduce((a,c)=>a+c.ms/1000,0)/q:null}
+/* Lecturas sospechosas por elemento (fuera de Q1 − 1,5·RIC … Q3 + 1,5·RIC, con n ≥ 4). Solo marca: excluir lo decide el usuario. */
+function sospechosos(t){const s=new Set(),g={};
+  t.cortes.forEach((c,k)=>{if(c.el!=null)(g[c.el]=g[c.el]||[]).push(k)});
+  Object.values(g).forEach(ks=>{if(ks.length<4)return;const v=ks.map(k=>t.cortes[k].ms).sort((a,b)=>a-b);
+    const q=p=>{const x=(v.length-1)*p,i=Math.floor(x);return v[i]+((v[i+1]??v[i])-v[i])*(x-i)};
+    const q1=q(.25),q3=q(.75),r=q3-q1;ks.forEach(k=>{const m=t.cortes[k].ms;if(m<q1-1.5*r||m>q3+1.5*r)s.add(k)})});
+  return s}
+/* Tiempo estándar por elemento (segundos). Veces/obs y TE/obs sobre observaciones cerradas (n.º < ciclo actual). */
+function calcEstudio(t){const nc=Math.max(0,t.rt.ciclo-1),filas=[];
+  const idx=t.elementos.map((_,i)=>i);if(t.cortes.some(c=>c.el==null))idx.push(null);
+  idx.forEach(i=>{const cs=t.cortes.filter(c=>c.el===i);if(!cs.length)return;
+    const val=cs.filter(valida),n=val.length,to=n?toU(val):null;
+    const sp=i==null?{tot:null,det:{},v:100}:supDe(t,i),tn=to==null?null:to*sp.v/100,te=(tn==null||sp.tot==null)?null:tn*(1+sp.tot/100);
+    const cObs=nc?cs.filter(c=>c.ciclo<=nc).reduce((a,c)=>a+cant(c),0)/nc:null;   // unidades por observación
+    filas.push({i,nm:i==null?'(sin nombre)':t.elementos[i],n,nTot:cs.length,to,v:sp.v,tn,s:sp.tot,det:sp.det,te,veces:cObs,teObs:(te==null||cObs==null)?null:te*cObs})});
+  return {filas,nc,total:filas.reduce((a,f)=>a+(f.teObs||0),0)}}
+
+function nNec(v){const N=v.length;if(N<2)return null;
+  const S=v.reduce((a,b)=>a+b,0),S2=v.reduce((a,b)=>a+b*b,0);if(S<=0)return null;
+  const K=2/(T.prec/100);return Math.max(1,Math.ceil(Math.pow(K*Math.sqrt(Math.max(0,N*S2-S*S))/S,2)))}
+function valsEl(e){return T.cortes.filter(c=>c.el===e&&valida(c)).map(tu)}
+function evalObs(){let max=0,crit='',n=Infinity;
+  T.elementos.forEach((nm,e)=>{const v=valsEl(e),r=nNec(v);if(r==null)return;n=Math.min(n,v.length);if(r>max){max=r;crit=nm}});
+  return max?{max,crit,n}:null}
+function celdasN(v,th){const r=nNec(v),tg=th?'th':'td';
+  if(r==null)return '<'+tg+' class="mut">—</'+tg+'><'+tg+'></'+tg+'>';
+  return '<'+tg+'>'+r+'</'+tg+'><'+tg+'>'+(v.length>=r?'OK':'<span style="color:var(--warn)">faltan '+(r-v.length)+'</span>')+'</'+tg+'>'}
+const f2=x=>fU(x);   // tiempos en la unidad elegida en Ajustes
+function est(v){return {n:v.length,m:v.reduce((a,b)=>a+b,0)/v.length,mi:Math.min(...v),ma:Math.max(...v)}}
+function selVal(k,v){return '<select data-v="'+k+'">'+Object.keys(VAL).map(o=>'<option value="'+o+'"'+(v===o?' selected':'')+'>'+(o||'·')+'</option>').join('')+'</select>'}
+
+/* Modo secuencial: matriz elemento × observación */
+function tablaSec(C){
+  let h='<table><tr><th>Elemento</th>'+C.map(c=>'<th>O'+c+'</th>').join('')+'<th>n</th><th>Media</th><th>Mín</th><th>Máx</th><th>N\'</th><th>Estado</th></tr>';
+  T.elementos.forEach((nm,e)=>{const v=[];
+    h+='<tr><td>'+esc(nm)+'</td>';
+    C.forEach(c=>{const k=T.cortes.findIndex(x=>x.ciclo===c&&x.el===e);
+      if(k<0){h+='<td class="mut">—</td>';return}
+      const x=T.cortes[k];if(valida(x))v.push(tu(x));
+      h+='<td'+(x.exc?' class="exc"':'')+'>'+f2(x.ms/1000)+(x.q>1?'<span class="mut"> ÷'+x.q+'</span>':'')+(x.pausaMs?'<span class="p">p</span>':'')+'<br>'+selVal(k,x.val)+'</td>'});
+    h+='<td>'+v.length+'</td>'+(v.length?(s=>'<td>'+f2(s.m)+'</td><td>'+f2(s.mi)+'</td><td>'+f2(s.ma)+'</td>')(est(v)):'<td>—</td><td>—</td><td>—</td>')+celdasN(v)+'</tr>'});
+  const tc=[];
+  h+='<tr><th>Total observación</th>'+C.map(c=>{const cs=T.cortes.filter(x=>x.ciclo===c),t=cs.reduce((a,x)=>a+x.ms,0)/1000,comp=cs.length===T.elementos.length&&cs.every(valida);
+    if(comp)tc.push(t);return '<th>'+f2(t)+(comp?'':'*')+'</th>'}).join('')+
+    '<th>'+tc.length+'</th><th>'+(tc.length?f2(tc.reduce((a,b)=>a+b,0)/tc.length):'—')+'</th><th></th><th></th>'+celdasN(tc,true)+'</tr></table>';
+  return h+'<p class="mut" style="font-size:12px;padding:0 8px">* observación incompleta o con lecturas excluidas (no entra en n, media ni N\' del total)</p>'}
+
+/* Modo libre: resumen por actividad (cada repetición es una medición) + total por observación */
+function tablaLibre(C){const cerr=C.filter(c=>c<T.rt.ciclo),nc=cerr.length;
+  let h='<table><tr><th>Actividad</th><th>n</th><th>Media</th><th>Mín</th><th>Máx</th><th>Cant./obs</th><th>Total/obs</th><th>N\'</th><th>Estado</th></tr>';
+  const filas=T.elementos.map((nm,e)=>({nm,e}));if(T.cortes.some(c=>c.el==null))filas.push({nm:'(sin nombre)',e:null});
+  filas.forEach(({nm,e})=>{const cs=T.cortes.filter(c=>c.el===e);if(!cs.length)return;
+    const vc=cs.filter(valida),v=vc.map(tu),csC=cs.filter(c=>cerr.includes(c.ciclo)),veces=nc?csC.reduce((a,c)=>a+cant(c),0)/nc:null;
+    if(!v.length){h+='<tr><td>'+esc(nm)+'</td><td>0</td><td colspan="7" class="mut">todas las lecturas excluidas</td></tr>';return}
+    const s=est(v);s.m=toU(vc);
+    h+='<tr><td>'+esc(nm)+'</td><td>'+s.n+'</td><td>'+f2(s.m)+'</td><td>'+f2(s.mi)+'</td><td>'+f2(s.ma)+'</td>'+
+      '<td>'+(veces==null?'—':(veces%1?veces.toFixed(1):veces))+'</td><td>'+(veces==null?'—':f2(s.m*veces))+'</td>'+
+      (e==null?'<td></td><td></td>':celdasN(v))+'</tr>'});
+  h+='</table>';
+  const tc=[];
+  let t2='<table style="margin-top:10px"><tr><th>Total observación</th>'+C.map(c=>'<th>O'+c+'</th>').join('')+'<th>n</th><th>Media</th><th>N\'</th><th>Estado</th></tr><tr><td>Tiempo ['+UN().t+']</td>';
+  C.forEach(c=>{const cs=T.cortes.filter(x=>x.ciclo===c),t=cs.reduce((a,x)=>a+x.ms,0)/1000,ok=cerr.includes(c)&&cs.every(valida);if(ok)tc.push(t);t2+='<td>'+f2(t)+(ok?'':'*')+'</td>'});
+  t2+='<td>'+tc.length+'</td><td>'+(tc.length?f2(tc.reduce((a,b)=>a+b,0)/tc.length):'—')+'</td>'+celdasN(tc)+'</tr></table>';
+  return h+t2+'<p class="mut" style="font-size:12px;padding:0 8px">* observación en curso o con lecturas excluidas (no entra en el total). Total/obs = media por unidad × cant./obs</p>'}
+
+/* Ambos modos: lista cronológica de cortes, con valoración y detalle editables */
+function tablaDetalle(){const L=LIBRE(),sos=sospechosos(T);
+  const opts=sel=>'<option value=""'+(sel==null?' selected':'')+'>(sin nombre)</option>'+T.elementos.map((n,i)=>'<option value="'+i+'"'+(sel===i?' selected':'')+'>'+esc(n)+'</option>').join('');
+  let h='<table><tr><th>Obs</th><th>#</th><th style="text-align:left">'+(L?'Actividad':'Elemento')+'</th>'+(L?'<th>Rep</th>':'')+'<th>Lectura</th><th>t ['+UN().t+']</th><th>Cant.</th><th>Val.</th><th>Excl.</th><th style="text-align:left">Detalle</th></tr>';
+  let prev=null,ord=0;
+  ordenados(T).forEach(({c,k})=>{if(c.ciclo!==prev){prev=c.ciclo;ord=0}ord++;
+    h+='<tr'+(c.exc?' class="exc"':'')+'><td>O'+c.ciclo+'</td><td>'+ord+'</td><td style="text-align:left">'+(L?'<select data-a="'+k+'">'+opts(c.el)+'</select>':esc(nomEl(T,c)))+'</td>'+
+      (L?'<td>'+repDe(T,c)+'</td>':'')+'<td>'+(c.lect!=null?fmtE(c.lect):'—')+'</td><td>'+f2(c.ms/1000)+(c.pausaMs?'<span class="p">p</span>':'')+(sos.has(k)?'<span class="sosp" title="Fuera de 1,5 × RIC de su actividad">?</span>':'')+'</td>'+
+      '<td><input class="num" type="number" min="1" step="1" data-q="'+k+'" value="'+cant(c)+'" style="width:58px"></td><td>'+selVal(k,c.val)+'</td><td style="text-align:center"><input type="checkbox" data-x="'+k+'"'+(c.exc?' checked':'')+' style="width:auto"></td><td style="text-align:left"><input class="det" data-d="'+k+'" value="'+esc(c.det||'')+'" placeholder="—"></td></tr>'});
+  return h+'</table>'}
+
+function renderRes(){const C=ciclos(),L=LIBRE();
+  $('#selPrec').value=String(T.prec);
+  $('#resTit').textContent=(L?'Resumen por actividad':'Tiempos por elemento')+' ['+UN().t+']';
+  $('#resNota').textContent=!L&&T.cortes.some(c=>c.q>1)?'Con cantidades: n, media, mín., máx. y N\' por unidad (tiempo ÷ cantidad). Las celdas muestran el tiempo del corte y ÷ la cantidad.':L?'n = lecturas válidas (sin excluidas). Media, mín. y máx.: por unidad (tiempo ÷ cantidad; media = Σt / Σcant). Cant./obs y Total/obs: sobre las observaciones cerradas.':'';
+  if(!C.length){$('#tabla').innerHTML='<p class="mut" style="padding:10px">Todavía no hay cortes.</p>';$('#notas').innerHTML='';$('#detalle').innerHTML='';return}
+  $('#tabla').innerHTML=L?tablaLibre(C):tablaSec(C);
+  $('#detalle').innerHTML=tablaDetalle();
+  document.querySelectorAll('#v-res select[data-v]').forEach(s=>s.onchange=()=>{T.cortes[+s.dataset.v].val=s.value;guardar();renderRes()});
+  document.querySelectorAll('#v-res select[data-a]').forEach(s=>s.onchange=()=>{T.cortes[+s.dataset.a].el=s.value===''?null:+s.value;guardar();renderRes()});
+  document.querySelectorAll('#v-res input[data-d]').forEach(i=>i.oninput=()=>{T.cortes[+i.dataset.d].det=i.value;guardar()});
+  document.querySelectorAll('#v-res input[data-x]').forEach(i=>i.onchange=()=>{T.cortes[+i.dataset.x].exc=i.checked||undefined;guardar();renderRes()});
+  document.querySelectorAll('#v-res input[data-q]').forEach(i=>i.onchange=()=>{const q=Math.max(1,Math.round(+i.value||1));T.cortes[+i.dataset.q].q=q>1?q:undefined;guardar();setTimeout(renderRes,0)});
+  $('#notas').innerHTML=C.map(c=>'<div class="el"><span>O'+c+'</span><input data-c="'+c+'" value="'+esc(T.notas[c]||'')+'" placeholder="Nota"></div>').join('');
+  $('#notas').querySelectorAll('input').forEach(i=>i.oninput=()=>{T.notas[i.dataset.c]=i.value;guardar()})}
+$('#selPrec').onchange=e=>{T.prec=+e.target.value;guardar();renderRes()};
+
+/* ---------- Archivo / CSV ---------- */
+function aCSV(t){const XL=A.csv!=='std',SEP=XL?';':',',u=UN();
+  const q=s=>{s=String(s??'');return (s.includes(SEP)||/["\n\r]/.test(s))?'"'+s.replace(/"/g,'""')+'"':s};
+  const n=seg=>{const v=fU(seg);return XL?v.replace('.',','):v};
+  const head=['Estudio','Maquina','Producto','Operario','Observador','Turno','Fecha','Modo','Observacion','Orden','Elemento','Rep','Inicio','Fin','Lectura_'+u.t,'Tiempo_'+u.t,'Cantidad','Pausa_'+u.t,'Valoracion','Excluida','Detalle','Motivo_pausa','Nota'];
+  let prev=null,ord=0;
+  const rows=ordenados(t).map(({c})=>{if(c.ciclo!==prev){prev=c.ciclo;ord=0}ord++;return [
+    t.cab.estudio,t.cab.maquina,t.cab.producto,t.cab.operario,t.cab.observador,t.cab.turno,t.cab.fecha,t.modo==='libre'?'Libre':'Secuencial',
+    c.ciclo,ord,nomEl(t,c),repDe(t,c),fmtH(c.ini),fmtH(c.fin),c.lect!=null?n(c.lect/1000):'',n(c.ms/1000),cant(c),n(c.pausaMs/1000),VAL[c.val]||'',c.exc?'Sí':'No',c.det||'',
+    t.pausas.filter(p=>p.ciclo===c.ciclo&&p.ini>=c.ini&&p.ini<=c.fin).map(p=>p.motivo||'s/motivo').join(' | '),t.notas[c.ciclo]||''].map(q).join(SEP)});
+  return [head.join(SEP),...rows].join('\r\n')}
+/* ---------- Excel (.xlsx) ----------
+   Se arma a mano (OOXML + ZIP sin compresión), sin librerías: funciona sin conexión en la APK, la web y el HTML suelto.
+   Una sola hoja "Estudio": encabezado (Dato/Detalle), tiempo estándar por actividad con FÓRMULAS (se recalcula si se edita
+   la valoración, los suplementos o la columna "Excluida") y el detalle de las mediciones. */
+function crc32(b){let c=~0;for(let i=0;i<b.length;i++){c^=b[i];for(let k=0;k<8;k++)c=(c>>>1)^(0xEDB88320&-(c&1))}return (~c)>>>0}
+function zipear(arch){const enc=new TextEncoder(),partes=[],cen=[];let off=0;
+  arch.forEach(f=>{const nb=enc.encode(f.n),d=typeof f.d==='string'?enc.encode(f.d):f.d,crc=crc32(d);
+    const h=new DataView(new ArrayBuffer(30));[[0,0x04034b50,4],[4,20,2],[6,0x0800,2],[12,0x21,2],[14,crc,4],[18,d.length,4],[22,d.length,4],[26,nb.length,2]].forEach(([o,v,l])=>l===4?h.setUint32(o,v,true):h.setUint16(o,v,true));
+    partes.push(new Uint8Array(h.buffer),nb,d);
+    const c=new DataView(new ArrayBuffer(46));[[0,0x02014b50,4],[4,20,2],[6,20,2],[8,0x0800,2],[14,0x21,2],[16,crc,4],[20,d.length,4],[24,d.length,4],[28,nb.length,2],[42,off,4]].forEach(([o,v,l])=>l===4?c.setUint32(o,v,true):c.setUint16(o,v,true));
+    cen.push(new Uint8Array(c.buffer),nb);off+=30+nb.length+d.length});
+  const cs=cen.reduce((a,x)=>a+x.length,0),e=new DataView(new ArrayBuffer(22));
+  e.setUint32(0,0x06054b50,true);e.setUint16(8,arch.length,true);e.setUint16(10,arch.length,true);e.setUint32(12,cs,true);e.setUint32(16,off,true);
+  const todo=[...partes,...cen,new Uint8Array(e.buffer)],out=new Uint8Array(todo.reduce((a,x)=>a+x.length,0));let p=0;todo.forEach(x=>{out.set(x,p);p+=x.length});return out}
+const xe=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function colL(i){let s='';i++;while(i){const m=(i-1)%26;s=String.fromCharCode(65+m)+s;i=Math.floor((i-1)/26)}return s}
+function aXLSX(t){
+  const u=UN(),fT=u.d===4?5:4,E=calcEstudio(t),filas={},anchos={};
+  const put=(r,c,v,st,f)=>{(filas[r]=filas[r]||{})[c]={v,st:st||0,f}};
+  const tx=(x)=>x==null?null:x*u.f;   // segundos -> unidad elegida
+  // estilos: 0 normal · 1 título · 2 encabezado · 3 negrita · 4 n 0.00 · 5 n 0.0000 · 6 dato editable (0) · 7 entero · 8 total n · 9 nota · 10 total texto · 11 total n 0.0000
+  let r=1;put(r,0,'ESTUDIO DE TIEMPOS',1);r=3;
+  put(r,0,'Dato',2);put(r,1,'Detalle',2);r++;
+  const NC=E.nc,dat=[['Estudio',t.cab.estudio],['Máquina / puesto',t.cab.maquina],['Producto / PN',t.cab.producto],['Operario',t.cab.operario],['Observador',t.cab.observador],
+    ['Turno',t.cab.turno],['Fecha',t.cab.fecha],['Modo de toma',t.modo==='libre'?'Libre':'Secuencial'],['Observaciones cerradas',NC],['Precisión N\' (± %)',t.prec||5],
+    ['Unidad de tiempo',u.t],['Suplementos: tabla OIT de',t.sexo==='M'?'Mujeres':'Hombres']];
+  let rNC,rPR,rSX;dat.forEach(([a,b])=>{put(r,0,a);put(r,1,b??'',typeof b==='number'?7:0);if(a==='Observaciones cerradas')rNC=r;if(a.startsWith('Precisión'))rPR=r;if(a.startsWith('Suplementos'))rSX=r;r++});
+  const nOpc=OIT.reduce((a,c)=>a+c.o.length,0);
+  r++;put(r,0,'TIEMPO ESTÁNDAR POR ACTIVIDAD ['+u.t+']',3);r++;
+  const H=['Actividad','n','TO','Valoración %','TN'].concat(OIT.map(c=>c.c)).concat(['S %','TE','Cant./obs','TE/obs','Cant. lote','TE lote','N\'','Estado']);
+  H.forEach((h,c)=>put(r,c,h,2));const rH=r;r++;
+  const nAct=E.filas.length,r0=r,r1=r0+nAct-1,rTot=r1+1,nNotas=7,rOT=rTot+2+nNotas+1,rDT=rOT+2+nOpc+1,rD0=rDT+2,orden=ordenados(t),rD1=rD0+Math.max(1,orden.length)-1;
+  const ACT=`$A$${rD0}:$A$${rD1}`,OBS=`$B$${rD0}:$B$${rD1}`,TT=`$G$${rD0}:$G$${rD1}`,QQ=`$H$${rD0}:$H$${rD1}`,EXC=`$K$${rD0}:$K$${rD1}`,NCc=`$B$${rNC}`,PRC=`$B$${rPR}`,SX=`$B$${rSX}`;
+  const cS=5+OIT.length,cTE=cS+1,cV=cS+2,cTO=cS+3,cQL=cS+4,cTL=cS+5,cN=cS+6,cEs=cS+7,L=colL;
+  E.filas.forEach((f,j)=>{const R=r0+j,A=`$A${R}`;
+    put(R,0,f.nm);
+    put(R,1,f.n,7,`COUNTIFS(${ACT},${A},${EXC},"<>Sí")`);
+    put(R,2,tx(f.to),fT,`IFERROR(SUMIFS(${TT},${ACT},${A},${EXC},"<>Sí")/SUMIFS(${QQ},${ACT},${A},${EXC},"<>Sí"),"")`);
+    put(R,3,f.v,6);
+    put(R,4,tx(f.tn),fT,`IF(C${R}="","",C${R}*D${R}/100)`);
+    OIT.forEach((c,x)=>c.fijo?put(R,5+x,f.det[c.k]??c.o[0][1],7,`IF(${SX}="Mujeres",${c.o[0][2]},${c.o[0][1]})`):put(R,5+x,f.det[c.k]??0,6));
+    put(R,cS,f.s,7,`SUM(${L(5)}${R}:${L(cS-1)}${R})`);
+    put(R,cTE,tx(f.te),fT,`IF(E${R}="","",E${R}*(1+${L(cS)}${R}/100))`);
+    put(R,cV,f.veces,4,`IF(${NCc}>0,SUMIFS(${QQ},${ACT},${A},${OBS},"<="&${NCc})/${NCc},"")`);
+    put(R,cTO,tx(f.teObs),fT,`IF(OR(${L(cTE)}${R}="",${L(cV)}${R}=""),"",${L(cTE)}${R}*${L(cV)}${R})`);
+    const ql=f.veces==null?1:Math.max(1,Math.round(f.veces));
+    put(R,cQL,ql,6);
+    put(R,cTL,(f.te==null?null:tx(f.te*ql)),fT,`IF(${L(cTE)}${R}="","",${L(cTE)}${R}*${L(cQL)}${R})`);
+    // N' sobre tiempos por unidad (t ÷ cantidad) de cada lectura válida
+    const m=`(${ACT}=${A})*(${EXC}<>"Sí")`,sx=`SUMPRODUCT(${m}*(${TT}/${QQ}))`;
+    put(R,cN,null,7,`IFERROR(IF(B${R}<2,"",MAX(1,ROUNDUP(((2/(${PRC}/100))*SQRT(MAX(0,B${R}*SUMPRODUCT(${m}*(${TT}/${QQ})^2)-${sx}^2))/${sx})^2,0))),"")`);
+    put(R,cEs,null,0,`IF(${L(cN)}${R}="","",IF(B${R}>=${L(cN)}${R},"OK","Faltan "&(${L(cN)}${R}-B${R})))`)});
+  put(rTot,0,'Tiempo estándar por observación / por lote',10);for(let c=1;c<=cEs;c++)if(c!==cTO&&c!==cTL)put(rTot,c,'',10);
+  put(rTot,cTL,E.filas.reduce((a,f)=>a+(f.te==null?0:tx(f.te)*(f.veces==null?1:Math.max(1,Math.round(f.veces)))),0),fT===5?11:8,`SUM(${L(cTL)}${r0}:${L(cTL)}${r1})`);
+  put(rTot,cTO,NC?tx(E.total):null,fT===5?11:8,`IF(${NCc}>0,SUM(${L(cTO)}${r0}:${L(cTO)}${r1}),"")`);
+  let rn=rTot+2;[
+    'Por unidad: TO = Σ tiempos / Σ cantidades (lecturas no excluidas) · TN = TO × V / 100 · TE = TN × (1 + S / 100). TE/obs = TE × cant./obs · TE lote = TE × cant. lote.',
+    'N\' = [ (z / k) · √( n · Σx² − (Σx)² ) / Σx ]², z = 2 (≈ 95 %), k = precisión; x = tiempo por unidad de cada lectura (t ÷ cantidad), n = lecturas válidas.',
+    'Suplementos: OIT, Introducción al estudio del trabajo, 2.ª ed. (tabla de ejemplo, sin valor normativo). "No aplica" = 0 %.',
+    'Lecturas con "Excluida = Sí" (atípicas) no entran en TO, n ni N\'; sí cuentan en cant./obs. "Excluida" (Sí / No) y "Cantidad" se pueden cambiar en el detalle.',
+    'Veces/obs y TE/obs: sobre las observaciones cerradas. Ritmo obs.: L = lento, N = normal, R = rápido (referencia del observador).',
+    'A completar (amarillo): valoración, suplementos variables (lista con los % OIT de abajo) y cant. lote (unidades del lote a calcular; viene con la media observada). Constantes según Hombres/Mujeres.',
+    'Generado con Toma de Tiempos v'+VERSION+'.'].forEach(n=>{put(rn,0,n,9);rn++});
+  put(rOT,0,'TABLA DE SUPLEMENTOS OIT (referencia, %)',3);
+  ['Concepto','Condición','Hombres','Mujeres'].forEach((h,c)=>put(rOT+1,c===0?0:c===1?1:c+1,h,2));
+  let ro=rOT+2;OIT.forEach(c=>c.o.forEach((o,x)=>{if(!x)put(ro,0,c.n+(c.fijo?' (constante)':''),3);put(ro,1,o[0]);put(ro,3,o[1],7);put(ro,4,o[2]==null?'---':o[2],o[2]==null?0:7);ro++}));
+  put(rDT,0,'DETALLE DE LAS MEDICIONES',3);
+  ['Actividad','Obs','Orden','Rep','Inicio','Fin','Tiempo ['+u.t+']','Cantidad','Pausa ['+u.t+']','Ritmo obs.','Excluida','Detalle','Motivo pausa','Nota obs.'].forEach((h,c)=>put(rDT+1,c,h,2));
+  let prev=null,ord=0;orden.forEach(({c},j)=>{if(c.ciclo!==prev){prev=c.ciclo;ord=0}ord++;const R=rD0+j;
+    put(R,0,nomEl(t,c));put(R,1,c.ciclo,7);put(R,2,ord,7);put(R,3,repDe(t,c)||'',7);put(R,4,fmtH(c.ini));put(R,5,fmtH(c.fin));
+    put(R,6,tx(c.ms/1000),fT);put(R,7,cant(c),6);put(R,8,tx(c.pausaMs/1000),fT);put(R,9,VAL[c.val]||'');put(R,10,c.exc?'Sí':'No');put(R,11,c.det||'');
+    put(R,12,t.pausas.filter(p=>p.ciclo===c.ciclo&&p.ini>=c.ini&&p.ini<=c.fin).map(p=>p.motivo||'s/motivo').join(' | '));put(R,13,t.notas[c.ciclo]||'')});
+  // XML de la hoja
+  const celda=(R,c,o)=>{const ref=colL(c)+R,st=o.st?` s="${o.st}"`:'';
+    if(o.f)return `<c r="${ref}"${st}${typeof o.v==='string'?' t="str"':''}><f>${xe(o.f)}</f>${o.v!=null&&o.v!==''?`<v>${xe(o.v)}</v>`:''}</c>`;
+    if(o.v==null||o.v==='')return `<c r="${ref}"${st}/>`;
+    if(typeof o.v==='number')return `<c r="${ref}"${st}><v>${o.v}</v></c>`;
+    return `<c r="${ref}"${st} t="inlineStr"><is><t xml:space="preserve">${xe(o.v)}</t></is></c>`};
+  const sd=Object.keys(filas).map(Number).sort((a,b)=>a-b).map(R=>`<row r="${R}">`+Object.keys(filas[R]).map(Number).sort((a,b)=>a-b).map(c=>celda(R,c,filas[R][c])).join('')+'</row>').join('');
+  const W=[34,9,10,12,10].concat(OIT.map(()=>11)).concat([8,10,10,10,10,10,7,12]);
+  const cols='<cols>'+W.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join('')+'</cols>';
+  const vals=[`<dataValidation type="list" allowBlank="1" sqref="B${rSX}"><formula1>"Hombres,Mujeres"</formula1></dataValidation>`];
+  if(orden.length)vals.push(`<dataValidation type="list" allowBlank="1" sqref="K${rD0}:K${rD1}"><formula1>"Sí,No"</formula1></dataValidation>`);
+  if(nAct)OIT.forEach((c,x)=>{if(c.fijo)return;
+    const l=[...new Set(c.o.flatMap(o=>[o[1],o[2]]).filter(v=>v!=null))].sort((a,b)=>a-b).join(',');
+    vals.push(`<dataValidation type="list" errorStyle="warning" allowBlank="1" showErrorMessage="1" error="Valor fuera de la tabla OIT" sqref="${colL(5+x)}${r0}:${colL(5+x)}${r1}"><formula1>"${l}"</formula1></dataValidation>`)});
+  const dv=`<dataValidations count="${vals.length}">${vals.join('')}</dataValidations>`;
+  const hoja=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0" zoomScale="100"/></sheetViews>${cols}<sheetData>${sd}</sheetData>${dv}<pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/><pageSetup orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>`;
+  const estilos=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+<numFmts count="1"><numFmt numFmtId="164" formatCode="0.0000"/></numFmts>
+<fonts count="4"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="14"/><name val="Calibri"/></font><font><i/><sz val="9"/><color rgb="FF5A6570"/><name val="Calibri"/></font></fonts>
+<fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFD9DFE4"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFF2CC"/></patternFill></fill></fills>
+<borders count="3"><border><left/><right/><top/><bottom/><diagonal/></border><border><bottom style="thin"><color rgb="FF16202A"/></bottom></border><border><top style="thin"><color rgb="FF16202A"/></top></border></borders>
+<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+<cellXfs count="12"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"></xf><xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"></xf><xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"></xf><xf numFmtId="2" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"></xf><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"></xf><xf numFmtId="1" fontId="0" fillId="3" borderId="0" xfId="0" applyNumberFormat="1" applyFill="1"></xf><xf numFmtId="1" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"></xf><xf numFmtId="2" fontId="1" fillId="0" borderId="2" xfId="0" applyNumberFormat="1" applyFont="1" applyBorder="1"></xf><xf numFmtId="0" fontId="3" fillId="0" borderId="0" xfId="0" applyFont="1"></xf><xf numFmtId="0" fontId="1" fillId="0" borderId="2" xfId="0" applyFont="1" applyBorder="1"></xf><xf numFmtId="164" fontId="1" fillId="0" borderId="2" xfId="0" applyNumberFormat="1" applyFont="1" applyBorder="1"></xf></cellXfs>
+<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
+</styleSheet>`;
+  return zipear([
+    {n:'[Content_Types].xml',d:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>'},
+    {n:'_rels/.rels',d:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'},
+    {n:'xl/workbook.xml',d:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Estudio" sheetId="1" r:id="rId1"/></sheets><calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>'},
+    {n:'xl/_rels/workbook.xml.rels',d:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'},
+    {n:'xl/styles.xml',d:estilos},
+    {n:'xl/worksheets/sheet1.xml',d:hoja}])}
+const MIME_X='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+function aB64(b){let s='';for(let i=0;i<b.length;i+=0x8000)s+=String.fromCharCode.apply(null,b.subarray(i,i+0x8000));return btoa(s)}
+function descargarBin(nombre,bytes,mime){
+  if(AND&&typeof AND.guardarArchivoB64==='function'){try{const r=AND.guardarArchivoB64(nombre,aB64(bytes),mime);toast(r?'Guardado en '+r:'No se pudo guardar')}catch(e){toast('Error al guardar')}return}
+  if(AND){toast('Actualizá la app para exportar a Excel');return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([bytes],{type:mime}));a.download=nombre;document.body.appendChild(a);a.click();
+  setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}
+const nombreX=t=>nombreArch(t).replace(/\.csv$/,'.xlsx');
+function nombreArch(t){const s=x=>String(x||'').trim().replace(/[^\w\-]+/g,'_');
+  const d=new Date(t.id);return 'toma_'+(s(t.cab.maquina)||'sin_maquina')+'_'+(t.cab.fecha||hoy())+'_'+pad(d.getHours())+pad(d.getMinutes())+'.csv'}
+function descargar(nombre,txt,mime){mime=mime||'text/csv';
+  const cont=mime==='text/csv'?'\ufeff'+txt:txt;   // BOM solo en CSV (para que Excel lea los acentos)
+  if(AND){try{const r=AND.guardarArchivo(nombre,cont,mime);toast(r?'Guardado en '+r:'No se pudo guardar')}catch(e){toast('Error al guardar')}return}
+  const b=new Blob([cont],{type:mime+';charset=utf-8'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=nombre;document.body.appendChild(a);a.click();
+  setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}
+function guardarHist(){const h=lsGet(LS_HIST,[]),i=h.findIndex(x=>x.id===T.id),c=JSON.parse(JSON.stringify(T));
+  if(i>=0)h[i]=c;else h.unshift(c);const ok=lsSet(LS_HIST,h);respaldoAuto();return ok}
+$('#bGuardar').onclick=()=>{toast(guardarHist()?'Toma guardada':'No se pudo guardar (almacenamiento lleno)');renderArch()};
+$('#bXLSX').onclick=()=>{if(!T.cortes.length){toast('No hay cortes');return}guardarHist();descargarBin(nombreX(T),aXLSX(T),MIME_X);renderArch()};
+$('#bShareX').onclick=()=>{if(!AND||!T.cortes.length){toast('No hay cortes');return}guardarHist();
+  if(typeof AND.compartirB64!=='function'){toast('Actualizá la app para compartir Excel');return}
+  try{AND.compartirB64(nombreX(T),aB64(aXLSX(T)),MIME_X)}catch(e){toast('Error al compartir')}};
+$('#bCSV').onclick=()=>{if(!T.cortes.length){toast('No hay cortes');return}guardarHist();descargar(nombreArch(T),aCSV(T));renderArch()};
+$('#bShare').onclick=()=>{if(!AND||!T.cortes.length){toast('No hay cortes');return}guardarHist();
+  try{AND.compartirCSV(nombreArch(T),'\ufeff'+aCSV(T))}catch(e){toast('Error al compartir')}};
+$('#filaShare').hidden=!AND;
+
+/* ---------- Respaldo completo ---------- */
+function armarRespaldo(){return {app:'toma_tiempos',formato:1,version:VERSION,fecha:new Date().toISOString(),
+    actual:T,otras:CLAVES_ACTUAL.filter(k=>k!==LS_CUR).map(k=>lsGet(k,null)).filter(t=>t&&t.cortes&&t.cortes.length),
+    historial:lsGet(LS_HIST,[]),plantillas:lsGet(LS_TPL,{})}}
+/* Respaldo automático (solo app Android). Un archivo por día, que se reescribe durante ese día.
+   Queda en Descargas, así que sobrevive a una desinstalación o a "Borrar datos". */
+const AUTO_OK=!!(AND&&typeof AND.guardarRespaldoAuto==='function');
+let rAutoT=null;
+function respaldoAuto(){if(!AUTO_OK)return;clearTimeout(rAutoT);
+  rAutoT=setTimeout(()=>{try{const r=AND.guardarRespaldoAuto('respaldo_auto_'+hoy()+'.json',JSON.stringify(armarRespaldo()));
+    if(r)lsSet('tt_auto_ult',{ts:Date.now(),ruta:r})}catch(e){}},400)}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')respaldoAuto()});
+$('#bResp').onclick=()=>{if(T.cortes.length)guardarHist();lsSet('tt_resp_ult',Date.now());
+  const r=armarRespaldo();
+  const d=new Date();
+  descargar('respaldo_toma_tiempos_'+hoy()+'_'+pad(d.getHours())+pad(d.getMinutes())+'.json',JSON.stringify(r),'application/json');renderArch()};
+$('#bRest').onclick=()=>{$('#fRest').value='';$('#fRest').click()};
+$('#fRest').onchange=e=>{const f=e.target.files&&e.target.files[0];if(!f)return;
+  const rd=new FileReader();
+  rd.onload=()=>{let r;try{r=JSON.parse(rd.result)}catch(x){toast('El archivo no es un respaldo válido');return}
+    if(!r||r.app!=='toma_tiempos'||!Array.isArray(r.historial)){toast('El archivo no es un respaldo de Toma de Tiempos');return}
+    const h=lsGet(LS_HIST,[]),ids=new Set(h.map(t=>t.id)),tpl=lsGet(LS_TPL,{});
+    const nuevas=r.historial.slice();
+    (r.otras||[]).forEach(t=>{if(t&&!nuevas.some(x=>x.id===t.id))nuevas.push(t)});
+    if(r.actual&&r.actual.cortes&&r.actual.cortes.length&&!r.historial.some(t=>t.id===r.actual.id))nuevas.push(r.actual);
+    const agregar=nuevas.filter(t=>t&&t.id!=null&&Array.isArray(t.cortes)&&!ids.has(t.id));
+    const tplNuevas=Object.keys(r.plantillas||{}).filter(k=>!(k in tpl));
+    if(!agregar.length&&!tplNuevas.length){toast('No hay nada nuevo para restaurar');return}
+    if(!confirm('Se agregan '+agregar.length+' tomas y '+tplNuevas.length+' plantillas. Lo que ya está en este dispositivo no se modifica. ¿Continuar?'))return;
+    agregar.forEach(t=>{t=migrar(t);t.rt.estado='idle';h.push(t)});
+    h.sort((a,b)=>b.id-a.id);
+    tplNuevas.forEach(k=>tpl[k]=r.plantillas[k]);
+    const ok=lsSet(LS_HIST,h)&&lsSet(LS_TPL,tpl);
+    toast(ok?'Respaldo restaurado':'No se pudo restaurar (almacenamiento lleno)');respaldoAuto();renderArch()};
+  rd.onerror=()=>toast('No se pudo leer el archivo');
+  rd.readAsText(f,'utf-8')};
+$('#verTxt').textContent='Toma de Tiempos v'+VERSION+(AND?' · app Android':' · navegador')+(PANEL?' · panel '+PANEL:'');
+/* repetir=false: toma en blanco (solo conserva observador y modo). repetir=true: copia encabezado y desglose */
+function empezarToma(repetir){if(T.rt.estado!=='idle'){toast('Finalizá la toma actual primero');return}
+  if(T.cortes.length&&!confirm('La toma actual se guarda en el historial. ¿Empezar '+(repetir?'la repetición':'una nueva')+'?'))return;
+  if(T.cortes.length)guardarHist();const el=T.elementos.slice(),cab=Object.assign({},T.cab),modo=T.modo,est=T.est,sexo=T.sexo;
+  T=nuevaToma();T.modo=modo;T.cab.observador=A.observador||cab.observador;
+  if(repetir){T.elementos=el;T.est=JSON.parse(JSON.stringify(est||[]));T.sexo=sexo;['estudio','maquina','producto','turno'].forEach(k=>T.cab[k]=cab[k])}
+  else T.elementos=modo==='libre'?[]:['Elemento 1'];
+  guardar();go('datos');toast(repetir?'Repetición: se copió el encabezado y el desglose':'Nueva toma en blanco')}
+$('#bNueva').onclick=()=>empezarToma(false);
+$('#bRepetir').onclick=()=>empezarToma(true);
+function renderArch(){const h=lsGet(LS_HIST,[]);
+  $('#hist').innerHTML=h.length?h.map((t,i)=>{const nc=new Set(t.cortes.map(c=>c.ciclo)).size;
+    return '<div class="it"><div><b>'+esc(t.cab.maquina||'(sin máquina)')+'</b> · '+esc(t.cab.fecha)+'<br><span class="mut">'+esc(t.cab.estudio)+' · '+nc+' observaciones · '+t.cortes.length+' cortes'+(t.id===T.id?' · <b>abierta</b>':'')+'</span></div>'+
+    '<button data-ab="'+i+'">Abrir</button><button data-xl="'+i+'">Excel</button><button data-csv="'+i+'">CSV</button><button data-del="'+i+'">✕</button></div>'}).join(''):'<p class="mut">Sin tomas guardadas.</p>';
+  $('#hist').querySelectorAll('button').forEach(b=>b.onclick=()=>{const h=lsGet(LS_HIST,[]);
+    if(b.dataset.ab!=null){if(T.rt.estado!=='idle'){toast('Finalizá la toma actual primero');return}
+      if(abiertaEnOtro(h[+b.dataset.ab].id)){toast('Esa toma está abierta en otra pantalla');return}
+      if(T.cortes.length)guardarHist();T=migrar(JSON.parse(JSON.stringify(lsGet(LS_HIST,[])[+b.dataset.ab])));guardar();go('res')}
+    else if(b.dataset.csv!=null){const t=h[+b.dataset.csv];descargar(nombreArch(t),aCSV(t))}
+    else if(b.dataset.xl!=null){const t=migrar(h[+b.dataset.xl]);descargarBin(nombreX(t),aXLSX(t),MIME_X)}
+    else if(b.dataset.del!=null){const t=h[+b.dataset.del];if(!confirm('¿Borrar la toma de '+(t.cab.maquina||'')+' '+t.cab.fecha+'? No se puede recuperar.'))return;
+      h.splice(+b.dataset.del,1);lsSet(LS_HIST,h);respaldoAuto();renderArch()}})}
+
+/* ---------- Navegación ---------- */
+let tab='toma';
+function go(t){tab=t;document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
+  ['toma','datos','res','arch','aj'].forEach(k=>$('#v-'+k).hidden=k!==t);render()}
+function render(){({toma:renderToma,datos:renderDatos,res:renderRes,arch:renderArch,aj:renderAj})[tab]()}
+function renderAj(){
+  document.querySelectorAll('#v-aj .seg').forEach(g=>g.querySelectorAll('button').forEach(b=>b.classList.toggle('on',String(A[g.dataset.k])===b.dataset.v)));
+  if(document.activeElement!==$('#ajObs'))$('#ajObs').value=A.observador}
+document.querySelectorAll('#v-aj .seg').forEach(g=>g.querySelectorAll('button').forEach(b=>b.onclick=()=>{
+  const v=b.dataset.v;A[g.dataset.k]=v==='true'?true:v==='false'?false:/^\d+$/.test(v)?+v:v;guardarAj();
+  if(g.dataset.k==='pantalla'){if(A.pantalla==='siempre')pedirWL();else if(A.pantalla==='nunca'||T.rt.estado==='idle')soltarWL()}
+  if(g.dataset.k==='sonido'&&A.sonido)pitido();
+  renderAj()}));
+$('#ajObs').oninput=e=>{A.observador=e.target.value;guardarAj()};
+aplicarAj();
+if(A.pantalla==='siempre')pedirWL();
+document.querySelectorAll('nav button[data-t]').forEach(b=>b.onclick=()=>go(b.dataset.t));
+go(T.cortes.length||T.rt.estado!=='idle'?'toma':'datos');
+
+/* ---------- Actualizaciones ---------- */
+const REPO='matiasacc/toma_tiempos';
+function cmpVer(a,b){const x=a.split('.').map(Number),y=b.split('.').map(Number);
+  for(let i=0;i<3;i++){const d=(x[i]||0)-(y[i]||0);if(d)return d}return 0}
+let urlNueva='',avisoFn=null;
+function mostrarAviso(txt,boton,fn){$('#avisoTxt').textContent=txt;$('#bAvisoDesc').textContent=boton;avisoFn=fn;$('#aviso').hidden=false}
+async function buscarActualizacion(manual){
+  try{const r=await fetch('https://api.github.com/repos/'+REPO+'/releases/latest',{cache:'no-store'});
+    lsSet('tt_upd_ult',Date.now());
+    if(!r.ok){if(manual)toast(r.status===404?'No se pudo consultar: el repositorio no es público':'No se pudo consultar ('+r.status+')');return}
+    const j=await r.json(),v=String(j.tag_name||'').replace(/^v/,'');
+    if(!v||cmpVer(v,VERSION)<=0){if(manual)toast('Ya tenés la última versión ('+VERSION+')');return}
+    const a=(j.assets||[]).find(x=>x.name.endsWith(AND?'.apk':'.html'));
+    urlNueva=a?a.browser_download_url:j.html_url;
+    mostrarAviso('Versión '+v+' disponible (tenés '+VERSION+')','Descargar',descargarNueva)}
+  catch(e){if(manual)toast('Sin conexión')}}
+function descargarNueva(){if(!urlNueva)return;
+  if(AND&&typeof AND.abrirUrl==='function'){try{AND.abrirUrl(urlNueva)}catch(e){}}else window.open(urlNueva,'_blank');
+  toast(AND?'Al terminar la descarga, abrila e instalala encima (no desinstales)':'Descargando…');$('#aviso').hidden=true}
+$('#bAvisoDesc').onclick=()=>{if(avisoFn)avisoFn()};
+$('#bAvisoX').onclick=()=>{$('#aviso').hidden=true};
+$('#bActualizar').onclick=()=>buscarActualizacion(true);
+const ES_WEB=(location.protocol==='https:'||location.hostname==='localhost')&&!AND;   // localhost: para probar
+if(!PANEL&&!ES_WEB&&Date.now()-(lsGet('tt_upd_ult',0)||0)>6*3600e3)setTimeout(()=>buscarActualizacion(false),1500);
+$('#bActualizar').hidden=ES_WEB;
+(()=>{const u=lsGet('tt_auto_ult',null);
+  $('#autoTxt').textContent=AUTO_OK?('Respaldo automático: Descargas/TomaTiempos'+(u?' · último '+new Date(u.ts).toLocaleString():''))
+    :(ES_WEB?'Versión web: se actualiza sola al abrirla con conexión. No hay respaldo automático: hacer "Respaldo completo" seguido.'
+      :'Respaldo automático: solo en la app Android. En el navegador, usar "Respaldo completo".')})();
+
+/* Web (iOS / navegador): funciona sin conexión, pide almacenamiento persistente y recuerda respaldar */
+if(ES_WEB&&!PANEL){
+  if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+  try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
+}
+if(!AUTO_OK&&!PANEL&&lsGet(LS_HIST,[]).length&&Date.now()-(lsGet('tt_resp_ult',0)||0)>7*864e5)
+  setTimeout(()=>{if($('#aviso').hidden)mostrarAviso('Hace más de 7 días que no hacés un respaldo','Hacer respaldo',()=>{$('#aviso').hidden=true;$('#bResp').click()})},2500);
+
+/* ---------- Pantalla dividida ---------- */
+let divEl=null;
+function entrarDividida(forzar){if(PANEL||divEl)return;
+  if(!forzar&&T.rt.estado!=='idle'){toast('Finalizá la toma actual primero');return}
+  lsSet(LS_DIV,1);
+  const base=location.href.split('#')[0];
+  divEl=document.createElement('div');divEl.id='dividida';
+  divEl.innerHTML='<div class="divbar"><span>Pantalla dividida · A y B son tomas independientes</span><button id="bSalirDiv">Salir</button></div>'+
+    '<div class="divpaneles"><iframe src="'+base+'#panel=A" title="Panel A"></iframe><iframe src="'+base+'#panel=B" title="Panel B"></iframe></div>';
+  document.body.appendChild(divEl);document.body.classList.add('div-on');
+  $('#bSalirDiv').onclick=salirDividida;
+  pedirWL()}   // con la pantalla dividida, la pantalla queda encendida todo el tiempo
+function salirDividida(){
+  const enCurso=['A','B'].filter(p=>{const t=lsGet('tt_actual_'+p,null);return t&&t.rt&&t.rt.estado!=='idle'});
+  if(enCurso.length&&!confirm('Panel '+enCurso.join(' y ')+': toma en curso. Queda guardada y sigue al volver a dividir. ¿Salir?'))return;
+  lsSet(LS_DIV,0);divEl.remove();divEl=null;document.body.classList.remove('div-on');
+  if(T.rt.estado==='idle')soltarWL();
+  render()}
+if(PANEL){$('#bDividir').hidden=true;$('#pTag').hidden=false;$('#pTag').textContent=PANEL}
+else{$('#bDividir').onclick=()=>entrarDividida(false);
+  if(lsGet(LS_DIV,0)==1)entrarDividida(true)}   // si la app se cerró con la pantalla dividida, vuelve igual
+</script>
+</body>
+</html>
