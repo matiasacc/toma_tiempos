@@ -22,6 +22,14 @@ Teclado (notebook): Espacio/Enter = corte · P = pausa · Ctrl+Z = deshacer · e
 
 En modo libre las actividades se pueden borrar y reordenar aunque ya tengan cortes (los cortes de una actividad borrada quedan "sin nombre"). En la botonera, **mantener apretado un botón y arrastrarlo** sobre otro cambia el orden; una pulsación larga nunca registra un corte.
 
+## Estudio de tiempos y Excel
+
+En **Resultados → Estudio de tiempos**, por actividad: TO (media de las lecturas no excluidas), valoración V %, TN = TO × V/100, suplementos S % y **TE = TN × (1 + S/100)**; además veces por observación y TE por observación (total = tiempo estándar del ciclo).
+
+- **Suplementos (OIT):** por actividad se elige la condición de cada concepto de la tabla de la OIT (*Introducción al estudio del trabajo*, 2.ª ed., ejemplo sin valor normativo); los constantes (necesidades personales y fatiga base) se suman siempre. Tabla de Hombres o Mujeres según la toma.
+- **Atípicos:** en *Detalle de cortes*, la casilla **Excl.** saca una lectura de medias, N' y TE (queda registrada). La marca **?** señala lecturas fuera de 1,5 × RIC de su actividad; es solo un aviso.
+- **Exportar Excel** (Archivo o historial): una hoja *Estudio* con encabezado Dato/Detalle, el tiempo estándar por actividad **con fórmulas** (valoración, suplementos y columna "Excluida" editables: se recalcula todo) y el detalle de las mediciones. Se genera sin librerías, también sin conexión.
+
 ## Ajustes (⚙)
 
 Compartidos por todas las pantallas y paneles: tema (automático / claro / oscuro), tamaño de texto, pantalla encendida (durante la toma / siempre / nunca), vibración y sonido al cortar, valores por defecto de tomas nuevas (observador, precisión de N', encadenar), unidad de tiempo para resultados y CSV (s / min / centésimas de minuto) y formato del CSV (Excel `;` y coma decimal, o estándar `,` y punto).

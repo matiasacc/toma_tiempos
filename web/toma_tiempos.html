@@ -111,6 +111,16 @@ th{color:var(--mut);font-weight:700;font-size:11px;letter-spacing:.05em;text-tra
 td select{width:auto;padding:2px;font-size:12px}
 td input.det{min-width:200px;padding:4px 6px;font-size:13px}
 .p{color:var(--warn);font-size:11px}
+tr.exc td,td.exc{color:var(--mut);text-decoration:line-through}
+tr.exc td select,tr.exc td input{text-decoration:none}
+.sosp{color:var(--warn);font-weight:700;margin-left:3px;cursor:help}
+td input.num{width:64px;padding:3px 5px;text-align:right}
+td button.sup{padding:4px 10px;font-size:13px}
+.supfila{display:grid;grid-template-columns:1fr minmax(0,1.4fr) 54px;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line);font-size:14px}
+.supfila b{text-align:right;font-variant-numeric:tabular-nums}
+.supfila.tot{border-bottom:2px solid var(--fg);font-weight:700;color:var(--fg)}
+.supfila.tot *{color:var(--fg);opacity:1}
+@media (max-width:560px){.supfila{grid-template-columns:1fr 54px}.supfila select{grid-column:1/3;grid-row:2}}
 .lista .it{display:flex;gap:5px;align-items:center;border-bottom:1px solid var(--line);padding:9px 0}
 .lista .it div{flex:1}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--acc);color:var(--accfg);padding:9px 14px;border-radius:2px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw}
@@ -201,17 +211,28 @@ html.panel .paleta button{min-height:70px;font-size:14px}
     <select id="selPrec" style="flex:0 0 90px"><option value="5">5 %</option><option value="10">10 %</option></select>
     <span class="mut" style="flex:1">nivel de confianza 95 %</span></div>
   <p class="mut" style="font-size:12px;margin:4px 0">Método estadístico: N' = [ (z/k)·√(N·Σx² − (Σx)²) / Σx ]², con z = 2 (≈95 %) y k = precisión (z/k = 40 para ±5 %). N = observaciones tomadas, x = tiempo de cada observación.</p>
+  <h2>Estudio de tiempos</h2>
+  <div class="fila" style="align-items:center"><span class="mut" style="flex:0 0 auto;font-size:13px">Suplementos OIT para</span>
+    <div class="seg" id="segSexo" style="flex:1"><button data-v="H">Hombres</button><button data-v="M">Mujeres</button></div></div>
+  <div class="tw" id="estudio"></div>
+  <p class="mut" style="font-size:12px;margin:4px 0">TO = media de las lecturas no excluidas · TN = TO × V/100 · TE = TN × (1 + S/100) · Veces/obs y TE/obs sobre observaciones cerradas.</p>
+  <h2>Suplementos (OIT)</h2>
+  <div class="fila"><select id="supAct"></select></div>
+  <div id="supEd"></div>
+  <div class="fila"><button id="bSupTodas">Aplicar estos suplementos a todas las actividades</button></div>
+  <p class="mut" style="font-size:12px;margin:4px 0">Fuente: OIT, <i>Introducción al estudio del trabajo</i>, 2.ª ed. — tabla de ejemplo, sin valor normativo. "No aplica" = 0 %.</p>
   <h2>Notas por observación</h2>
   <div id="notas"></div>
   <h2>Detalle de cortes</h2>
   <div class="tw" id="detalle"></div>
-  <p class="mut" style="font-size:12px">Valoración: L = lento · N = normal · R = rápido. <span class="p">p</span> = tramo con pausa descontada.</p>
+  <p class="mut" style="font-size:12px">Val. (ritmo observado): L = lento · N = normal · R = rápido. <span class="p">p</span> = tramo con pausa descontada.
+    <b>Excl.</b> = lectura atípica: no entra en medias, N' ni tiempo estándar (queda registrada). <span class="sosp">?</span> = sospechosa según 1,5 × RIC (solo aviso; vos decidís).</p>
 </section>
 
 <section id="v-arch" hidden>
   <h2>Toma actual</h2>
-  <div class="fila"><button class="pri" id="bGuardar">Guardar</button><button id="bCSV">Exportar CSV</button></div>
-  <div class="fila" id="filaShare" hidden><button id="bShare">Compartir CSV</button></div>
+  <div class="fila"><button class="pri" id="bGuardar">Guardar</button><button id="bXLSX">Exportar Excel</button><button id="bCSV">Exportar CSV</button></div>
+  <div class="fila" id="filaShare" hidden><button id="bShareX">Compartir Excel</button><button id="bShare">Compartir CSV</button></div>
   <div class="fila"><button id="bNueva">Nueva toma</button><button id="bRepetir">Repetir toma</button></div>
   <p class="mut" style="font-size:12px;margin:0">Nueva: en blanco (conserva observador y modo). Repetir: copia encabezado y desglose para seguir con el mismo puesto.</p>
   <h2>Tomas guardadas</h2>
@@ -252,7 +273,7 @@ html.panel .paleta button{min-height:70px;font-size:14px}
 <div class="toast" id="toast"></div>
 
 <script>
-const VERSION='1.6.0';
+const VERSION='1.7.0';
 /* Puente con la app Android (solo existe dentro de la APK; en el navegador AND = null) */
 const AND=(typeof window.Android==='object'&&window.Android)?window.Android:null;
 /* Pantalla dividida: el documento principal muestra dos iframes de esta misma página (#panel=A y #panel=B).
@@ -311,8 +332,9 @@ function ordenados(t){return t.cortes.map((c,k)=>({c,k})).sort((a,b)=>a.c.ciclo-
 function moverEl(de,a){const E=T.elementos;if(de===a||a<0||a>=E.length||de<0||de>=E.length)return;
   const [x]=E.splice(de,1);E.splice(a,0,x);
   const m=i=>{if(i==null)return i;if(i===de)return a;if(de<a&&i>de&&i<=a)return i-1;if(de>a&&i>=a&&i<de)return i+1;return i};
-  T.cortes.forEach(c=>c.el=m(c.el));T.pausas.forEach(p=>p.el=m(p.el))}
-function borrarEl(i){T.elementos.splice(i,1);
+  T.cortes.forEach(c=>c.el=m(c.el));T.pausas.forEach(p=>p.el=m(p.el));
+  if(T.est){while(T.est.length<E.length)T.est.push(null);const [y]=T.est.splice(de,1);T.est.splice(a,0,y)}}   // valoración/suplementos acompañan
+function borrarEl(i){T.elementos.splice(i,1);if(T.est)T.est.splice(i,1);
   const m=j=>j==null?j:(j===i?null:(j>i?j-1:j));     // los cortes de la borrada quedan "sin nombre"
   T.cortes.forEach(c=>c.el=m(c.el));T.pausas.forEach(p=>p.el=m(p.el))}
 /* ---------- Pantalla siempre encendida ---------- */
@@ -518,10 +540,48 @@ $('#bDelTpl').onclick=()=>{const n=$('#selTpl').value;if(!n||!confirm('¿Borrar 
 /* ---------- Resultados ---------- */
 function ciclos(){return [...new Set(T.cortes.map(c=>c.ciclo))].sort((a,b)=>a-b)}
 /* Método estadístico: N' = [ (z/k)·√(N·Σx² − (Σx)²) / Σx ]², z = 2 (≈95 %), k = precisión */
+/* ---------- Estudio de tiempos: valoración, suplementos (OIT) y tiempo estándar ---------- */
+/* Tabla OIT [opción, Hombres %, Mujeres %]. null = "---" en la tabla (no corresponde). "No aplica" (0 %) es la opción por defecto. */
+const OIT=[
+  {k:'pers',c:'Nec. personales',n:'Necesidades personales',fijo:1,o:[['Constante',5,7]]},
+  {k:'fat',c:'Fatiga base',n:'Base por fatiga',fijo:1,o:[['Constante',4,4]]},
+  {k:'pie',c:'De pie',n:'Trabajar de pie',o:[['No aplica',0,0],['Trabaja de pie',2,4]]},
+  {k:'post',c:'Postura',n:'Postura anormal',o:[['No aplica',0,0],['Ligeramente incómoda',0,1],['Incómoda (inclinado)',2,3],['Muy incómoda (echado, estirado)',7,7]]},
+  {k:'fza',c:'Fuerza',n:'Uso de fuerza / energía muscular (levantar, tirar, empujar)',o:[['No aplica',0,0],['2,5 kg',0,1],['5 kg',1,2],['10 kg',3,4],['25 kg',9,20],['35,5 kg',22,null]]},
+  {k:'ilum',c:'Iluminación',n:'Mala iluminación',o:[['No aplica',0,0],['Ligeramente por debajo de la potencia calculada',0,0],['Bastante por debajo',2,2],['Absolutamente insuficiente',5,5]]},
+  {k:'atm',c:'Cond. atmosf.',n:'Condiciones atmosféricas (índice de enfriamiento Kata)',o:[['No aplica',0,0],['Kata 16',0,0],['Kata 8',10,10],['Kata 4',45,45],['Kata 2',100,100]]},
+  {k:'conc',c:'Concentración',n:'Concentración intensa',o:[['No aplica',0,0],['Trabajos de cierta precisión',0,0],['Trabajos precisos o fatigosos',2,2],['Trabajos de gran precisión o muy fatigosos',5,5]]},
+  {k:'ruido',c:'Ruido',n:'Ruido',o:[['No aplica',0,0],['Continuo',0,0],['Intermitente y fuerte',2,2],['Intermitente y muy fuerte / estridente y fuerte',5,5]]},
+  {k:'tens',c:'Tensión mental',n:'Tensión mental',o:[['No aplica',0,0],['Proceso bastante complejo',1,1],['Proceso complejo o atención dividida entre muchos objetos',4,4],['Muy complejo',8,8]]},
+  {k:'mono',c:'Monotonía',n:'Monotonía',o:[['No aplica',0,0],['Trabajo algo monótono',0,0],['Trabajo bastante monótono',1,1],['Trabajo muy monótono',4,4]]},
+  {k:'tedio',c:'Tedio',n:'Tedio',o:[['No aplica',0,0],['Trabajo algo aburrido',0,0],['Trabajo bastante aburrido',2,1],['Trabajo muy aburrido',5,2]]}];
+/* Valoración (%) y elección de suplementos de cada elemento; t.est es paralelo a t.elementos */
+function estDe(t,i){t.est=t.est||[];if(!t.est[i])t.est[i]={v:100,s:{}};return t.est[i]}
+function supDe(t,i){const e=(t.est&&t.est[i])||{v:100,s:{}},col=t.sexo==='M'?2:1,det={};let tot=0,ok=true;
+  OIT.forEach(c=>{const o=c.o[c.fijo?0:(e.s[c.k]||0)]||c.o[0],v=o[col];if(v==null){ok=false;det[c.k]=null}else{det[c.k]=v;tot+=v}});
+  return {tot:ok?tot:null,det,v:(e.v==null?100:e.v)}}
+const valida=c=>!c.exc;
+/* Lecturas sospechosas por elemento (fuera de Q1 − 1,5·RIC … Q3 + 1,5·RIC, con n ≥ 4). Solo marca: excluir lo decide el usuario. */
+function sospechosos(t){const s=new Set(),g={};
+  t.cortes.forEach((c,k)=>{if(c.el!=null)(g[c.el]=g[c.el]||[]).push(k)});
+  Object.values(g).forEach(ks=>{if(ks.length<4)return;const v=ks.map(k=>t.cortes[k].ms).sort((a,b)=>a-b);
+    const q=p=>{const x=(v.length-1)*p,i=Math.floor(x);return v[i]+((v[i+1]??v[i])-v[i])*(x-i)};
+    const q1=q(.25),q3=q(.75),r=q3-q1;ks.forEach(k=>{const m=t.cortes[k].ms;if(m<q1-1.5*r||m>q3+1.5*r)s.add(k)})});
+  return s}
+/* Tiempo estándar por elemento (segundos). Veces/obs y TE/obs sobre observaciones cerradas (n.º < ciclo actual). */
+function calcEstudio(t){const nc=Math.max(0,t.rt.ciclo-1),filas=[];
+  const idx=t.elementos.map((_,i)=>i);if(t.cortes.some(c=>c.el==null))idx.push(null);
+  idx.forEach(i=>{const cs=t.cortes.filter(c=>c.el===i);if(!cs.length)return;
+    const v=cs.filter(valida).map(c=>c.ms/1000),n=v.length,to=n?v.reduce((a,b)=>a+b,0)/n:null;
+    const sp=i==null?{tot:null,det:{},v:100}:supDe(t,i),tn=to==null?null:to*sp.v/100,te=(tn==null||sp.tot==null)?null:tn*(1+sp.tot/100);
+    const veces=nc?cs.filter(c=>c.ciclo<=nc).length/nc:null;
+    filas.push({i,nm:i==null?'(sin nombre)':t.elementos[i],n,nTot:cs.length,to,v:sp.v,tn,s:sp.tot,det:sp.det,te,veces,teObs:(te==null||veces==null)?null:te*veces})});
+  return {filas,nc,total:filas.reduce((a,f)=>a+(f.teObs||0),0)}}
+
 function nNec(v){const N=v.length;if(N<2)return null;
   const S=v.reduce((a,b)=>a+b,0),S2=v.reduce((a,b)=>a+b*b,0);if(S<=0)return null;
   const K=2/(T.prec/100);return Math.max(1,Math.ceil(Math.pow(K*Math.sqrt(Math.max(0,N*S2-S*S))/S,2)))}
-function valsEl(e){return T.cortes.filter(c=>c.el===e).map(c=>c.ms/1000)}
+function valsEl(e){return T.cortes.filter(c=>c.el===e&&valida(c)).map(c=>c.ms/1000)}
 function evalObs(){let max=0,crit='',n=Infinity;
   T.elementos.forEach((nm,e)=>{const v=valsEl(e),r=nNec(v);if(r==null)return;n=Math.min(n,v.length);if(r>max){max=r;crit=nm}});
   return max?{max,crit,n}:null}
@@ -539,67 +599,200 @@ function tablaSec(C){
     h+='<tr><td>'+esc(nm)+'</td>';
     C.forEach(c=>{const k=T.cortes.findIndex(x=>x.ciclo===c&&x.el===e);
       if(k<0){h+='<td class="mut">—</td>';return}
-      const x=T.cortes[k];v.push(x.ms/1000);
-      h+='<td>'+f2(x.ms/1000)+(x.pausaMs?'<span class="p">p</span>':'')+'<br>'+selVal(k,x.val)+'</td>'});
+      const x=T.cortes[k];if(valida(x))v.push(x.ms/1000);
+      h+='<td'+(x.exc?' class="exc"':'')+'>'+f2(x.ms/1000)+(x.pausaMs?'<span class="p">p</span>':'')+'<br>'+selVal(k,x.val)+'</td>'});
     h+='<td>'+v.length+'</td>'+(v.length?(s=>'<td>'+f2(s.m)+'</td><td>'+f2(s.mi)+'</td><td>'+f2(s.ma)+'</td>')(est(v)):'<td>—</td><td>—</td><td>—</td>')+celdasN(v)+'</tr>'});
   const tc=[];
-  h+='<tr><th>Total observación</th>'+C.map(c=>{const cs=T.cortes.filter(x=>x.ciclo===c),t=cs.reduce((a,x)=>a+x.ms,0)/1000,comp=cs.length===T.elementos.length;
+  h+='<tr><th>Total observación</th>'+C.map(c=>{const cs=T.cortes.filter(x=>x.ciclo===c),t=cs.reduce((a,x)=>a+x.ms,0)/1000,comp=cs.length===T.elementos.length&&cs.every(valida);
     if(comp)tc.push(t);return '<th>'+f2(t)+(comp?'':'*')+'</th>'}).join('')+
     '<th>'+tc.length+'</th><th>'+(tc.length?f2(tc.reduce((a,b)=>a+b,0)/tc.length):'—')+'</th><th></th><th></th>'+celdasN(tc,true)+'</tr></table>';
-  return h+'<p class="mut" style="font-size:12px;padding:0 8px">* observación incompleta (no entra en n, media ni N\' del total)</p>'}
+  return h+'<p class="mut" style="font-size:12px;padding:0 8px">* observación incompleta o con lecturas excluidas (no entra en n, media ni N\' del total)</p>'}
 
 /* Modo libre: resumen por actividad (cada repetición es una medición) + total por observación */
 function tablaLibre(C){const cerr=C.filter(c=>c<T.rt.ciclo),nc=cerr.length;
   let h='<table><tr><th>Actividad</th><th>n</th><th>Media</th><th>Mín</th><th>Máx</th><th>Veces/obs</th><th>Total/obs</th><th>N\'</th><th>Estado</th></tr>';
   const filas=T.elementos.map((nm,e)=>({nm,e}));if(T.cortes.some(c=>c.el==null))filas.push({nm:'(sin nombre)',e:null});
   filas.forEach(({nm,e})=>{const cs=T.cortes.filter(c=>c.el===e);if(!cs.length)return;
-    const v=cs.map(c=>c.ms/1000),s=est(v),csC=cs.filter(c=>cerr.includes(c.ciclo));
+    const v=cs.filter(valida).map(c=>c.ms/1000),csC=cs.filter(c=>cerr.includes(c.ciclo)),veces=nc?csC.length/nc:null;
+    if(!v.length){h+='<tr><td>'+esc(nm)+'</td><td>0</td><td colspan="7" class="mut">todas las lecturas excluidas</td></tr>';return}
+    const s=est(v);
     h+='<tr><td>'+esc(nm)+'</td><td>'+s.n+'</td><td>'+f2(s.m)+'</td><td>'+f2(s.mi)+'</td><td>'+f2(s.ma)+'</td>'+
-      '<td>'+(nc?(csC.length/nc).toFixed(1):'—')+'</td><td>'+(nc?f2(csC.reduce((a,c)=>a+c.ms/1000,0)/nc):'—')+'</td>'+
+      '<td>'+(veces==null?'—':veces.toFixed(1))+'</td><td>'+(veces==null?'—':f2(s.m*veces))+'</td>'+
       (e==null?'<td></td><td></td>':celdasN(v))+'</tr>'});
   h+='</table>';
   const tc=[];
   let t2='<table style="margin-top:10px"><tr><th>Total observación</th>'+C.map(c=>'<th>O'+c+'</th>').join('')+'<th>n</th><th>Media</th><th>N\'</th><th>Estado</th></tr><tr><td>Tiempo ['+UN().t+']</td>';
-  C.forEach(c=>{const t=T.cortes.filter(x=>x.ciclo===c).reduce((a,x)=>a+x.ms,0)/1000,ok=cerr.includes(c);if(ok)tc.push(t);t2+='<td>'+f2(t)+(ok?'':'*')+'</td>'});
+  C.forEach(c=>{const cs=T.cortes.filter(x=>x.ciclo===c),t=cs.reduce((a,x)=>a+x.ms,0)/1000,ok=cerr.includes(c)&&cs.every(valida);if(ok)tc.push(t);t2+='<td>'+f2(t)+(ok?'':'*')+'</td>'});
   t2+='<td>'+tc.length+'</td><td>'+(tc.length?f2(tc.reduce((a,b)=>a+b,0)/tc.length):'—')+'</td>'+celdasN(tc)+'</tr></table>';
-  return h+t2+'<p class="mut" style="font-size:12px;padding:0 8px">* observación en curso (no entra en Veces/obs, Total/obs ni en el total)</p>'}
+  return h+t2+'<p class="mut" style="font-size:12px;padding:0 8px">* observación en curso o con lecturas excluidas (no entra en el total). Total/obs = media × veces/obs</p>'}
 
 /* Ambos modos: lista cronológica de cortes, con valoración y detalle editables */
-function tablaDetalle(){const L=LIBRE();
+function tablaDetalle(){const L=LIBRE(),sos=sospechosos(T);
   const opts=sel=>'<option value=""'+(sel==null?' selected':'')+'>(sin nombre)</option>'+T.elementos.map((n,i)=>'<option value="'+i+'"'+(sel===i?' selected':'')+'>'+esc(n)+'</option>').join('');
-  let h='<table><tr><th>Obs</th><th>#</th><th style="text-align:left">'+(L?'Actividad':'Elemento')+'</th>'+(L?'<th>Rep</th>':'')+'<th>Lectura</th><th>t ['+UN().t+']</th><th>Val.</th><th style="text-align:left">Detalle</th></tr>';
+  let h='<table><tr><th>Obs</th><th>#</th><th style="text-align:left">'+(L?'Actividad':'Elemento')+'</th>'+(L?'<th>Rep</th>':'')+'<th>Lectura</th><th>t ['+UN().t+']</th><th>Val.</th><th>Excl.</th><th style="text-align:left">Detalle</th></tr>';
   let prev=null,ord=0;
   ordenados(T).forEach(({c,k})=>{if(c.ciclo!==prev){prev=c.ciclo;ord=0}ord++;
-    h+='<tr><td>O'+c.ciclo+'</td><td>'+ord+'</td><td style="text-align:left">'+(L?'<select data-a="'+k+'">'+opts(c.el)+'</select>':esc(nomEl(T,c)))+'</td>'+
-      (L?'<td>'+repDe(T,c)+'</td>':'')+'<td>'+(c.lect!=null?fmtE(c.lect):'—')+'</td><td>'+f2(c.ms/1000)+(c.pausaMs?'<span class="p">p</span>':'')+'</td>'+
-      '<td>'+selVal(k,c.val)+'</td><td style="text-align:left"><input class="det" data-d="'+k+'" value="'+esc(c.det||'')+'" placeholder="—"></td></tr>'});
+    h+='<tr'+(c.exc?' class="exc"':'')+'><td>O'+c.ciclo+'</td><td>'+ord+'</td><td style="text-align:left">'+(L?'<select data-a="'+k+'">'+opts(c.el)+'</select>':esc(nomEl(T,c)))+'</td>'+
+      (L?'<td>'+repDe(T,c)+'</td>':'')+'<td>'+(c.lect!=null?fmtE(c.lect):'—')+'</td><td>'+f2(c.ms/1000)+(c.pausaMs?'<span class="p">p</span>':'')+(sos.has(k)?'<span class="sosp" title="Fuera de 1,5 × RIC de su actividad">?</span>':'')+'</td>'+
+      '<td>'+selVal(k,c.val)+'</td><td style="text-align:center"><input type="checkbox" data-x="'+k+'"'+(c.exc?' checked':'')+' style="width:auto"></td><td style="text-align:left"><input class="det" data-d="'+k+'" value="'+esc(c.det||'')+'" placeholder="—"></td></tr>'});
   return h+'</table>'}
 
 function renderRes(){const C=ciclos(),L=LIBRE();
   $('#selPrec').value=String(T.prec);
   $('#resTit').textContent=(L?'Resumen por actividad':'Tiempos por elemento')+' ['+UN().t+']';
-  $('#resNota').textContent=L?'n = mediciones de la actividad (todas sus repeticiones, en todas las observaciones). Veces/obs y Total/obs: promedio sobre las observaciones cerradas.':'';
-  if(!C.length){$('#tabla').innerHTML='<p class="mut" style="padding:10px">Todavía no hay cortes.</p>';$('#notas').innerHTML='';$('#detalle').innerHTML='';return}
+  $('#resNota').textContent=L?'n = lecturas válidas de la actividad (todas sus repeticiones, sin las excluidas). Veces/obs y Total/obs: sobre las observaciones cerradas.':'';
+  if(!C.length){$('#tabla').innerHTML='<p class="mut" style="padding:10px">Todavía no hay cortes.</p>';$('#notas').innerHTML='';$('#detalle').innerHTML='';$('#estudio').innerHTML='';$('#supEd').innerHTML='';$('#supAct').innerHTML='';return}
   $('#tabla').innerHTML=L?tablaLibre(C):tablaSec(C);
   $('#detalle').innerHTML=tablaDetalle();
+  renderEstudio();
   document.querySelectorAll('#v-res select[data-v]').forEach(s=>s.onchange=()=>{T.cortes[+s.dataset.v].val=s.value;guardar();renderRes()});
   document.querySelectorAll('#v-res select[data-a]').forEach(s=>s.onchange=()=>{T.cortes[+s.dataset.a].el=s.value===''?null:+s.value;guardar();renderRes()});
   document.querySelectorAll('#v-res input[data-d]').forEach(i=>i.oninput=()=>{T.cortes[+i.dataset.d].det=i.value;guardar()});
+  document.querySelectorAll('#v-res input[data-x]').forEach(i=>i.onchange=()=>{T.cortes[+i.dataset.x].exc=i.checked||undefined;guardar();renderRes()});
   $('#notas').innerHTML=C.map(c=>'<div class="el"><span>O'+c+'</span><input data-c="'+c+'" value="'+esc(T.notas[c]||'')+'" placeholder="Nota"></div>').join('');
   $('#notas').querySelectorAll('input').forEach(i=>i.oninput=()=>{T.notas[i.dataset.c]=i.value;guardar()})}
 $('#selPrec').onchange=e=>{T.prec=+e.target.value;guardar();renderRes()};
+let supSel=0;
+function renderEstudio(){const E=calcEstudio(T),L=LIBRE(),u=UN().t;
+  document.querySelectorAll('#segSexo button').forEach(b=>b.classList.toggle('on',(T.sexo||'H')===b.dataset.v));
+  let h='<table><tr><th>'+(L?'Actividad':'Elemento')+'</th><th>n</th><th>TO</th><th>V %</th><th>TN</th><th>S %</th><th>TE</th><th>Veces/obs</th><th>TE/obs</th></tr>';
+  E.filas.forEach(f=>{const nul=x=>x==null?'—':f2(x);
+    h+='<tr><td>'+esc(f.nm)+'</td><td>'+f.n+(f.n<f.nTot?'<span class="mut">/'+f.nTot+'</span>':'')+'</td><td>'+nul(f.to)+'</td>'+
+      '<td>'+(f.i==null?'—':'<input class="num" type="number" min="1" max="200" step="5" data-val="'+f.i+'" value="'+f.v+'">')+'</td><td>'+nul(f.tn)+'</td>'+
+      '<td>'+(f.i==null?'—':'<button class="sup" data-sup="'+f.i+'">'+(f.s==null?'—':f.s)+'</button>')+'</td><td><b>'+nul(f.te)+'</b></td>'+
+      '<td>'+(f.veces==null?'—':f.veces.toFixed(1))+'</td><td>'+nul(f.teObs)+'</td></tr>'});
+  h+='<tr><th colspan="8" style="text-align:left">Tiempo estándar por observación ['+u+']</th><th>'+(E.nc?f2(E.total):'—')+'</th></tr></table>';
+  $('#estudio').innerHTML=h;
+  $('#estudio').querySelectorAll('input[data-val]').forEach(i=>i.onchange=()=>{const v=Math.max(1,Math.min(200,+i.value||100));estDe(T,+i.dataset.val).v=v;guardar();setTimeout(renderRes,0)});   // diferido: evita redibujar durante el blur
+  $('#estudio').querySelectorAll('button[data-sup]').forEach(b=>b.onclick=()=>{supSel=+b.dataset.sup;renderSup();$('#supAct').scrollIntoView({behavior:'smooth',block:'start'})});
+  renderSup()}
+function renderSup(){const conC=T.elementos.map((n,i)=>i).filter(i=>T.cortes.some(c=>c.el===i));
+  if(!conC.length){$('#supAct').innerHTML='';$('#supEd').innerHTML='';return}
+  if(!conC.includes(supSel))supSel=conC[0];
+  $('#supAct').innerHTML=conC.map(i=>'<option value="'+i+'"'+(i===supSel?' selected':'')+'>'+esc(T.elementos[i])+'</option>').join('');
+  const e=estDe(T,supSel),col=T.sexo==='M'?2:1,sp=supDe(T,supSel),pct=v=>v==null?'—':v+' %';
+  let h='';OIT.forEach(c=>{const j=c.fijo?0:(e.s[c.k]||0);
+    h+='<div class="supfila"><span>'+c.n+'</span>'+(c.fijo?'<span class="mut">Constante</span>':
+      '<select data-k="'+c.k+'">'+c.o.map((o,x)=>'<option value="'+x+'"'+(x===j?' selected':'')+(o[col]==null?' disabled':'')+'>'+o[0]+' — '+(o[col]==null?'no corresponde':o[col]+' %')+'</option>').join('')+'</select>')+
+      '<b>'+pct(sp.det[c.k])+'</b></div>'});
+  h+='<div class="supfila tot"><span>Total suplementos (S)</span><span></span><b>'+pct(sp.tot)+'</b></div>';
+  $('#supEd').innerHTML=h;
+  $('#supEd').querySelectorAll('select').forEach(x=>x.onchange=()=>{estDe(T,supSel).s[x.dataset.k]=+x.value;guardar();renderEstudio()})}
+$('#supAct').onchange=e=>{supSel=+e.target.value;renderSup()};
+$('#bSupTodas').onclick=()=>{const s=JSON.stringify(estDe(T,supSel).s);
+  if(!confirm('¿Copiar los suplementos de "'+T.elementos[supSel]+'" a todas las actividades? (la valoración no se toca)'))return;
+  T.elementos.forEach((_,i)=>{estDe(T,i).s=JSON.parse(s)});guardar();renderEstudio();toast('Suplementos aplicados a todas')};
+document.querySelectorAll('#segSexo button').forEach(b=>b.onclick=()=>{T.sexo=b.dataset.v;guardar();renderEstudio()});
 
 /* ---------- Archivo / CSV ---------- */
 function aCSV(t){const XL=A.csv!=='std',SEP=XL?';':',',u=UN();
   const q=s=>{s=String(s??'');return (s.includes(SEP)||/["\n\r]/.test(s))?'"'+s.replace(/"/g,'""')+'"':s};
   const n=seg=>{const v=fU(seg);return XL?v.replace('.',','):v};
-  const head=['Estudio','Maquina','Producto','Operario','Observador','Turno','Fecha','Modo','Observacion','Orden','Elemento','Rep','Inicio','Fin','Lectura_'+u.t,'Tiempo_'+u.t,'Pausa_'+u.t,'Valoracion','Detalle','Motivo_pausa','Nota'];
+  const head=['Estudio','Maquina','Producto','Operario','Observador','Turno','Fecha','Modo','Observacion','Orden','Elemento','Rep','Inicio','Fin','Lectura_'+u.t,'Tiempo_'+u.t,'Pausa_'+u.t,'Valoracion','Excluida','Detalle','Motivo_pausa','Nota'];
   let prev=null,ord=0;
   const rows=ordenados(t).map(({c})=>{if(c.ciclo!==prev){prev=c.ciclo;ord=0}ord++;return [
     t.cab.estudio,t.cab.maquina,t.cab.producto,t.cab.operario,t.cab.observador,t.cab.turno,t.cab.fecha,t.modo==='libre'?'Libre':'Secuencial',
-    c.ciclo,ord,nomEl(t,c),repDe(t,c),fmtH(c.ini),fmtH(c.fin),c.lect!=null?n(c.lect/1000):'',n(c.ms/1000),n(c.pausaMs/1000),VAL[c.val]||'',c.det||'',
+    c.ciclo,ord,nomEl(t,c),repDe(t,c),fmtH(c.ini),fmtH(c.fin),c.lect!=null?n(c.lect/1000):'',n(c.ms/1000),n(c.pausaMs/1000),VAL[c.val]||'',c.exc?'Sí':'No',c.det||'',
     t.pausas.filter(p=>p.ciclo===c.ciclo&&p.ini>=c.ini&&p.ini<=c.fin).map(p=>p.motivo||'s/motivo').join(' | '),t.notas[c.ciclo]||''].map(q).join(SEP)});
   return [head.join(SEP),...rows].join('\r\n')}
+/* ---------- Excel (.xlsx) ----------
+   Se arma a mano (OOXML + ZIP sin compresión), sin librerías: funciona sin conexión en la APK, la web y el HTML suelto.
+   Una sola hoja "Estudio": encabezado (Dato/Detalle), tiempo estándar por actividad con FÓRMULAS (se recalcula si se edita
+   la valoración, los suplementos o la columna "Excluida") y el detalle de las mediciones. */
+function crc32(b){let c=~0;for(let i=0;i<b.length;i++){c^=b[i];for(let k=0;k<8;k++)c=(c>>>1)^(0xEDB88320&-(c&1))}return (~c)>>>0}
+function zipear(arch){const enc=new TextEncoder(),partes=[],cen=[];let off=0;
+  arch.forEach(f=>{const nb=enc.encode(f.n),d=typeof f.d==='string'?enc.encode(f.d):f.d,crc=crc32(d);
+    const h=new DataView(new ArrayBuffer(30));[[0,0x04034b50,4],[4,20,2],[6,0x0800,2],[12,0x21,2],[14,crc,4],[18,d.length,4],[22,d.length,4],[26,nb.length,2]].forEach(([o,v,l])=>l===4?h.setUint32(o,v,true):h.setUint16(o,v,true));
+    partes.push(new Uint8Array(h.buffer),nb,d);
+    const c=new DataView(new ArrayBuffer(46));[[0,0x02014b50,4],[4,20,2],[6,20,2],[8,0x0800,2],[14,0x21,2],[16,crc,4],[20,d.length,4],[24,d.length,4],[28,nb.length,2],[42,off,4]].forEach(([o,v,l])=>l===4?c.setUint32(o,v,true):c.setUint16(o,v,true));
+    cen.push(new Uint8Array(c.buffer),nb);off+=30+nb.length+d.length});
+  const cs=cen.reduce((a,x)=>a+x.length,0),e=new DataView(new ArrayBuffer(22));
+  e.setUint32(0,0x06054b50,true);e.setUint16(8,arch.length,true);e.setUint16(10,arch.length,true);e.setUint32(12,cs,true);e.setUint32(16,off,true);
+  const todo=[...partes,...cen,new Uint8Array(e.buffer)],out=new Uint8Array(todo.reduce((a,x)=>a+x.length,0));let p=0;todo.forEach(x=>{out.set(x,p);p+=x.length});return out}
+const xe=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function colL(i){let s='';i++;while(i){const m=(i-1)%26;s=String.fromCharCode(65+m)+s;i=Math.floor((i-1)/26)}return s}
+function aXLSX(t){
+  const u=UN(),fT=u.d===4?5:4,E=calcEstudio(t),filas={},anchos={};
+  const put=(r,c,v,st,f)=>{(filas[r]=filas[r]||{})[c]={v,st:st||0,f}};
+  const tx=(x)=>x==null?null:x*u.f;   // segundos -> unidad elegida
+  // estilos: 0 normal · 1 título · 2 encabezado · 3 negrita · 4 n 0.00 · 5 n 0.0000 · 6 dato editable (0) · 7 entero · 8 total n · 9 nota · 10 total texto · 11 total n 0.0000
+  let r=1;put(r,0,'ESTUDIO DE TIEMPOS',1);r=3;
+  put(r,0,'Dato',2);put(r,1,'Detalle',2);r++;
+  const NC=E.nc,dat=[['Estudio',t.cab.estudio],['Máquina / puesto',t.cab.maquina],['Producto / PN',t.cab.producto],['Operario',t.cab.operario],['Observador',t.cab.observador],
+    ['Turno',t.cab.turno],['Fecha',t.cab.fecha],['Modo de toma',t.modo==='libre'?'Libre':'Secuencial'],['Observaciones cerradas',NC],['Precisión N\' (± %)',t.prec||5],
+    ['Unidad de tiempo',u.t],['Suplementos (tabla OIT)',t.sexo==='M'?'Mujeres':'Hombres']];
+  let rNC,rPR;dat.forEach(([a,b])=>{put(r,0,a);put(r,1,b??'',typeof b==='number'?7:0);if(a==='Observaciones cerradas')rNC=r;if(a.startsWith('Precisión'))rPR=r;r++});
+  r++;put(r,0,'TIEMPO ESTÁNDAR POR ACTIVIDAD ['+u.t+']',3);r++;
+  const H=['Actividad','n','TO','Valoración %','TN'].concat(OIT.map(c=>c.c)).concat(['S %','TE','Veces/obs','TE/obs','N\'','Estado']);
+  H.forEach((h,c)=>put(r,c,h,2));const rH=r;r++;
+  const nAct=E.filas.length,r0=r,r1=r0+nAct-1,rTot=r1+1,nNotas=7,rDT=rTot+2+nNotas+1,rD0=rDT+2,orden=ordenados(t),rD1=rD0+Math.max(1,orden.length)-1;
+  const ACT=`$A$${rD0}:$A$${rD1}`,OBS=`$B$${rD0}:$B$${rD1}`,TT=`$G$${rD0}:$G$${rD1}`,EXC=`$J$${rD0}:$J$${rD1}`,NCc=`$B$${rNC}`,PRC=`$B$${rPR}`;
+  const cS=5+OIT.length,cTE=cS+1,cV=cS+2,cTO=cS+3,cN=cS+4,cEs=cS+5,L=colL;
+  E.filas.forEach((f,j)=>{const R=r0+j,A=`$A${R}`;
+    put(R,0,f.nm);
+    put(R,1,f.n,7,`COUNTIFS(${ACT},${A},${EXC},"<>Sí")`);
+    put(R,2,tx(f.to),fT,`IFERROR(AVERAGEIFS(${TT},${ACT},${A},${EXC},"<>Sí"),"")`);
+    put(R,3,f.v,6);
+    put(R,4,tx(f.tn),fT,`IF(C${R}="","",C${R}*D${R}/100)`);
+    OIT.forEach((c,x)=>put(R,5+x,f.det[c.k]??0,6));
+    put(R,cS,f.s,7,`SUM(${L(5)}${R}:${L(cS-1)}${R})`);
+    put(R,cTE,tx(f.te),fT,`IF(E${R}="","",E${R}*(1+${L(cS)}${R}/100))`);
+    put(R,cV,f.veces,4,`IF(${NCc}>0,COUNTIFS(${ACT},${A},${OBS},"<="&${NCc})/${NCc},"")`);
+    put(R,cTO,tx(f.teObs),fT,`IF(OR(${L(cTE)}${R}="",${L(cV)}${R}=""),"",${L(cTE)}${R}*${L(cV)}${R})`);
+    const sx=`SUMIFS(${TT},${ACT},${A},${EXC},"<>Sí")`;
+    put(R,cN,null,7,`IFERROR(IF(B${R}<2,"",MAX(1,ROUNDUP(((2/(${PRC}/100))*SQRT(MAX(0,B${R}*SUMPRODUCT((${ACT}=${A})*(${EXC}<>"Sí")*(${TT}^2))-${sx}^2))/${sx})^2,0))),"")`);
+    put(R,cEs,null,0,`IF(${L(cN)}${R}="","",IF(B${R}>=${L(cN)}${R},"OK","Faltan "&(${L(cN)}${R}-B${R})))`)});
+  put(rTot,0,'Tiempo estándar por observación',10);for(let c=1;c<=cEs;c++)if(c!==cTO)put(rTot,c,'',10);
+  put(rTot,cTO,NC?tx(E.total):null,fT===5?11:8,`IF(${NCc}>0,SUM(${L(cTO)}${r0}:${L(cTO)}${r1}),"")`);
+  let rn=rTot+2;[
+    'Fórmulas: TO = media de las lecturas no excluidas · TN = TO × V / 100 · TE = TN × (1 + S / 100) · TE/obs = TE × veces por observación.',
+    'N\' = [ (z / k) · √( n · Σx² − (Σx)² ) / Σx ]², con z = 2 (≈ 95 % de confianza) y k = precisión; n = lecturas válidas.',
+    'Suplementos: OIT, Introducción al estudio del trabajo, 2.ª ed. (tabla de ejemplo, sin valor normativo). "No aplica" = 0 %.',
+    'Lecturas con "Excluida = Sí" (atípicas) no entran en TO, n ni N\'; sí cuentan en veces por observación (la actividad ocurrió).',
+    'Veces/obs y TE/obs: sobre las observaciones cerradas. Ritmo obs.: L = lento, N = normal, R = rápido (referencia del observador).',
+    'Celdas amarillas: datos editables (valoración y suplementos). La columna "Excluida" acepta Sí / No; todo se recalcula al cambiarlos.',
+    'Generado con Toma de Tiempos v'+VERSION+'.'].forEach(n=>{put(rn,0,n,9);rn++});
+  put(rDT,0,'DETALLE DE LAS MEDICIONES',3);
+  ['Actividad','Obs','Orden','Rep','Inicio','Fin','Tiempo ['+u.t+']','Pausa ['+u.t+']','Ritmo obs.','Excluida','Detalle','Motivo pausa','Nota obs.'].forEach((h,c)=>put(rDT+1,c,h,2));
+  let prev=null,ord=0;orden.forEach(({c},j)=>{if(c.ciclo!==prev){prev=c.ciclo;ord=0}ord++;const R=rD0+j;
+    put(R,0,nomEl(t,c));put(R,1,c.ciclo,7);put(R,2,ord,7);put(R,3,repDe(t,c)||'',7);put(R,4,fmtH(c.ini));put(R,5,fmtH(c.fin));
+    put(R,6,tx(c.ms/1000),fT);put(R,7,tx(c.pausaMs/1000),fT);put(R,8,VAL[c.val]||'');put(R,9,c.exc?'Sí':'No');put(R,10,c.det||'');
+    put(R,11,t.pausas.filter(p=>p.ciclo===c.ciclo&&p.ini>=c.ini&&p.ini<=c.fin).map(p=>p.motivo||'s/motivo').join(' | '));put(R,12,t.notas[c.ciclo]||'')});
+  // XML de la hoja
+  const celda=(R,c,o)=>{const ref=colL(c)+R,st=o.st?` s="${o.st}"`:'';
+    if(o.f)return `<c r="${ref}"${st}${typeof o.v==='string'?' t="str"':''}><f>${xe(o.f)}</f>${o.v!=null&&o.v!==''?`<v>${xe(o.v)}</v>`:''}</c>`;
+    if(o.v==null||o.v==='')return `<c r="${ref}"${st}/>`;
+    if(typeof o.v==='number')return `<c r="${ref}"${st}><v>${o.v}</v></c>`;
+    return `<c r="${ref}"${st} t="inlineStr"><is><t xml:space="preserve">${xe(o.v)}</t></is></c>`};
+  const sd=Object.keys(filas).map(Number).sort((a,b)=>a-b).map(R=>`<row r="${R}">`+Object.keys(filas[R]).map(Number).sort((a,b)=>a-b).map(c=>celda(R,c,filas[R][c])).join('')+'</row>').join('');
+  const W=[34,9,10,12,10].concat(OIT.map(()=>11)).concat([8,10,10,10,7,12]);
+  const cols='<cols>'+W.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join('')+'</cols>';
+  const dv=orden.length?`<dataValidations count="1"><dataValidation type="list" allowBlank="1" sqref="J${rD0}:J${rD1}"><formula1>"Sí,No"</formula1></dataValidation></dataValidations>`:'';
+  const hoja=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0" zoomScale="100"/></sheetViews>${cols}<sheetData>${sd}</sheetData>${dv}<pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/><pageSetup orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>`;
+  const estilos=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+<numFmts count="1"><numFmt numFmtId="164" formatCode="0.0000"/></numFmts>
+<fonts count="4"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="14"/><name val="Calibri"/></font><font><i/><sz val="9"/><color rgb="FF5A6570"/><name val="Calibri"/></font></fonts>
+<fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFD9DFE4"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFF2CC"/></patternFill></fill></fills>
+<borders count="3"><border><left/><right/><top/><bottom/><diagonal/></border><border><bottom style="thin"><color rgb="FF16202A"/></bottom></border><border><top style="thin"><color rgb="FF16202A"/></top></border></borders>
+<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+<cellXfs count="12"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"></xf><xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"></xf><xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"></xf><xf numFmtId="2" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"></xf><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"></xf><xf numFmtId="1" fontId="0" fillId="3" borderId="0" xfId="0" applyNumberFormat="1" applyFill="1"></xf><xf numFmtId="1" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"></xf><xf numFmtId="2" fontId="1" fillId="0" borderId="2" xfId="0" applyNumberFormat="1" applyFont="1" applyBorder="1"></xf><xf numFmtId="0" fontId="3" fillId="0" borderId="0" xfId="0" applyFont="1"></xf><xf numFmtId="0" fontId="1" fillId="0" borderId="2" xfId="0" applyFont="1" applyBorder="1"></xf><xf numFmtId="164" fontId="1" fillId="0" borderId="2" xfId="0" applyNumberFormat="1" applyFont="1" applyBorder="1"></xf></cellXfs>
+<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
+</styleSheet>`;
+  return zipear([
+    {n:'[Content_Types].xml',d:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>'},
+    {n:'_rels/.rels',d:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'},
+    {n:'xl/workbook.xml',d:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Estudio" sheetId="1" r:id="rId1"/></sheets><calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>'},
+    {n:'xl/_rels/workbook.xml.rels',d:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'},
+    {n:'xl/styles.xml',d:estilos},
+    {n:'xl/worksheets/sheet1.xml',d:hoja}])}
+const MIME_X='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+function aB64(b){let s='';for(let i=0;i<b.length;i+=0x8000)s+=String.fromCharCode.apply(null,b.subarray(i,i+0x8000));return btoa(s)}
+function descargarBin(nombre,bytes,mime){
+  if(AND&&typeof AND.guardarArchivoB64==='function'){try{const r=AND.guardarArchivoB64(nombre,aB64(bytes),mime);toast(r?'Guardado en '+r:'No se pudo guardar')}catch(e){toast('Error al guardar')}return}
+  if(AND){toast('Actualizá la app para exportar a Excel');return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([bytes],{type:mime}));a.download=nombre;document.body.appendChild(a);a.click();
+  setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}
+const nombreX=t=>nombreArch(t).replace(/\.csv$/,'.xlsx');
 function nombreArch(t){const s=x=>String(x||'').trim().replace(/[^\w\-]+/g,'_');
   const d=new Date(t.id);return 'toma_'+(s(t.cab.maquina)||'sin_maquina')+'_'+(t.cab.fecha||hoy())+'_'+pad(d.getHours())+pad(d.getMinutes())+'.csv'}
 function descargar(nombre,txt,mime){mime=mime||'text/csv';
@@ -611,6 +804,10 @@ function descargar(nombre,txt,mime){mime=mime||'text/csv';
 function guardarHist(){const h=lsGet(LS_HIST,[]),i=h.findIndex(x=>x.id===T.id),c=JSON.parse(JSON.stringify(T));
   if(i>=0)h[i]=c;else h.unshift(c);const ok=lsSet(LS_HIST,h);respaldoAuto();return ok}
 $('#bGuardar').onclick=()=>{toast(guardarHist()?'Toma guardada':'No se pudo guardar (almacenamiento lleno)');renderArch()};
+$('#bXLSX').onclick=()=>{if(!T.cortes.length){toast('No hay cortes');return}guardarHist();descargarBin(nombreX(T),aXLSX(T),MIME_X);renderArch()};
+$('#bShareX').onclick=()=>{if(!AND||!T.cortes.length){toast('No hay cortes');return}guardarHist();
+  if(typeof AND.compartirB64!=='function'){toast('Actualizá la app para compartir Excel');return}
+  try{AND.compartirB64(nombreX(T),aB64(aXLSX(T)),MIME_X)}catch(e){toast('Error al compartir')}};
 $('#bCSV').onclick=()=>{if(!T.cortes.length){toast('No hay cortes');return}guardarHist();descargar(nombreArch(T),aCSV(T));renderArch()};
 $('#bShare').onclick=()=>{if(!AND||!T.cortes.length){toast('No hay cortes');return}guardarHist();
   try{AND.compartirCSV(nombreArch(T),'\ufeff'+aCSV(T))}catch(e){toast('Error al compartir')}};
@@ -656,9 +853,9 @@ $('#verTxt').textContent='Toma de Tiempos v'+VERSION+(AND?' · app Android':' ·
 /* repetir=false: toma en blanco (solo conserva observador y modo). repetir=true: copia encabezado y desglose */
 function empezarToma(repetir){if(T.rt.estado!=='idle'){toast('Finalizá la toma actual primero');return}
   if(T.cortes.length&&!confirm('La toma actual se guarda en el historial. ¿Empezar '+(repetir?'la repetición':'una nueva')+'?'))return;
-  if(T.cortes.length)guardarHist();const el=T.elementos.slice(),cab=Object.assign({},T.cab),modo=T.modo;
+  if(T.cortes.length)guardarHist();const el=T.elementos.slice(),cab=Object.assign({},T.cab),modo=T.modo,est=T.est,sexo=T.sexo;
   T=nuevaToma();T.modo=modo;T.cab.observador=A.observador||cab.observador;
-  if(repetir){T.elementos=el;['estudio','maquina','producto','turno'].forEach(k=>T.cab[k]=cab[k])}
+  if(repetir){T.elementos=el;T.est=JSON.parse(JSON.stringify(est||[]));T.sexo=sexo;['estudio','maquina','producto','turno'].forEach(k=>T.cab[k]=cab[k])}
   else T.elementos=modo==='libre'?[]:['Elemento 1'];
   guardar();go('datos');toast(repetir?'Repetición: se copió el encabezado y el desglose':'Nueva toma en blanco')}
 $('#bNueva').onclick=()=>empezarToma(false);
@@ -666,12 +863,13 @@ $('#bRepetir').onclick=()=>empezarToma(true);
 function renderArch(){const h=lsGet(LS_HIST,[]);
   $('#hist').innerHTML=h.length?h.map((t,i)=>{const nc=new Set(t.cortes.map(c=>c.ciclo)).size;
     return '<div class="it"><div><b>'+esc(t.cab.maquina||'(sin máquina)')+'</b> · '+esc(t.cab.fecha)+'<br><span class="mut">'+esc(t.cab.estudio)+' · '+nc+' observaciones · '+t.cortes.length+' cortes'+(t.id===T.id?' · <b>abierta</b>':'')+'</span></div>'+
-    '<button data-ab="'+i+'">Abrir</button><button data-csv="'+i+'">CSV</button><button data-del="'+i+'">✕</button></div>'}).join(''):'<p class="mut">Sin tomas guardadas.</p>';
+    '<button data-ab="'+i+'">Abrir</button><button data-xl="'+i+'">Excel</button><button data-csv="'+i+'">CSV</button><button data-del="'+i+'">✕</button></div>'}).join(''):'<p class="mut">Sin tomas guardadas.</p>';
   $('#hist').querySelectorAll('button').forEach(b=>b.onclick=()=>{const h=lsGet(LS_HIST,[]);
     if(b.dataset.ab!=null){if(T.rt.estado!=='idle'){toast('Finalizá la toma actual primero');return}
       if(abiertaEnOtro(h[+b.dataset.ab].id)){toast('Esa toma está abierta en otra pantalla');return}
       if(T.cortes.length)guardarHist();T=migrar(JSON.parse(JSON.stringify(lsGet(LS_HIST,[])[+b.dataset.ab])));guardar();go('res')}
     else if(b.dataset.csv!=null){const t=h[+b.dataset.csv];descargar(nombreArch(t),aCSV(t))}
+    else if(b.dataset.xl!=null){const t=migrar(h[+b.dataset.xl]);descargarBin(nombreX(t),aXLSX(t),MIME_X)}
     else if(b.dataset.del!=null){const t=h[+b.dataset.del];if(!confirm('¿Borrar la toma de '+(t.cab.maquina||'')+' '+t.cab.fecha+'? No se puede recuperar.'))return;
       h.splice(+b.dataset.del,1);lsSet(LS_HIST,h);respaldoAuto();renderArch()}})}
 

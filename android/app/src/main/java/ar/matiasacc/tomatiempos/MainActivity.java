@@ -11,6 +11,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
+import android.util.Base64;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.provider.MediaStore;
@@ -139,7 +140,20 @@ public class MainActivity extends Activity {
         /** Guarda un archivo (CSV, respaldo .json) en Descargas/TomaTiempos. Devuelve la ubicación o "" si falla. */
         @JavascriptInterface
         public String guardarArchivo(String nombre, String contenido, String mime) {
-            byte[] datos = contenido.getBytes(StandardCharsets.UTF_8);
+            return guardarBytes(nombre, contenido.getBytes(StandardCharsets.UTF_8), mime);
+        }
+
+        /** Igual que guardarArchivo, para archivos binarios (Excel .xlsx) que llegan en base64. */
+        @JavascriptInterface
+        public String guardarArchivoB64(String nombre, String base64, String mime) {
+            try {
+                return guardarBytes(nombre, Base64.decode(base64, Base64.DEFAULT), mime);
+            } catch (Exception e) {
+                return "";
+            }
+        }
+
+        private String guardarBytes(String nombre, byte[] datos, String mime) {
             try {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                     ContentResolver cr = getContentResolver();
@@ -233,22 +247,37 @@ public class MainActivity extends Activity {
         /** Abre el menú de compartir de Android (mail, Drive, WhatsApp, etc.) con el CSV. */
         @JavascriptInterface
         public void compartirCSV(String nombre, String contenido) {
+            compartirBytes(nombre, contenido.getBytes(StandardCharsets.UTF_8), "text/csv");
+        }
+
+        /** Compartir un archivo binario (Excel .xlsx) que llega en base64. */
+        @JavascriptInterface
+        public void compartirB64(String nombre, String base64, String mime) {
+            try {
+                compartirBytes(nombre, Base64.decode(base64, Base64.DEFAULT), mime);
+            } catch (Exception e) {
+                runOnUiThread(() -> Toast.makeText(MainActivity.this,
+                        "No se pudo compartir", Toast.LENGTH_SHORT).show());
+            }
+        }
+
+        private void compartirBytes(String nombre, byte[] datos, String mime) {
             try {
                 File dir = new File(getCacheDir(), "compartir");
                 if (!dir.exists()) dir.mkdirs();
                 File f = new File(dir, nombre);
                 try (FileOutputStream fos = new FileOutputStream(f)) {
-                    fos.write(contenido.getBytes(StandardCharsets.UTF_8));
+                    fos.write(datos);
                 }
                 final Uri uri = FileProvider.getUriForFile(MainActivity.this,
                         getPackageName() + ".fileprovider", f);
                 runOnUiThread(() -> {
                     Intent i = new Intent(Intent.ACTION_SEND);
-                    i.setType("text/csv");
+                    i.setType(mime);
                     i.putExtra(Intent.EXTRA_STREAM, uri);
                     i.putExtra(Intent.EXTRA_SUBJECT, nombre);
                     i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                    startActivity(Intent.createChooser(i, "Compartir CSV"));
+                    startActivity(Intent.createChooser(i, "Compartir"));
                 });
             } catch (Exception e) {
                 runOnUiThread(() -> Toast.makeText(MainActivity.this,
