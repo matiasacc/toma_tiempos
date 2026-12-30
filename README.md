@@ -22,6 +22,14 @@ Teclado (notebook): Espacio/Enter = corte · P = pausa · Ctrl+Z = deshacer · e
 
 En modo libre las actividades se pueden borrar y reordenar aunque ya tengan cortes (los cortes de una actividad borrada quedan "sin nombre"). En la botonera, **mantener apretado un botón y arrastrarlo** sobre otro cambia el orden; una pulsación larga nunca registra un corte.
 
+## Actividades en paralelo (modo secuencial)
+
+Mientras se mide la secuencia principal (ej. la máquina), una botonera aparte registra lo que pasa en paralelo (ej. el operario atiende otra máquina en los tiempos libres): **toque corto = marca** (ocurrió, con hora y elemento principal en curso) y **mantener apretado = inicia / termina un tramo** (mide su duración). No toca el cronómetro principal y pueden correr varias a la vez; *Finalizar* cierra los tramos abiertos. En *Resultados* y en el Excel salen el resumen (marcas, tramos, duración media/mín/máx) y el detalle, con *Excluida*.
+
+## Campos adicionales del encabezado
+
+En *⚙ Ajustes → Campos adicionales* (o *Datos → + Campo adicional*) se definen campos propios (ej. Resa, Pack). Aparecen vacíos en cada toma nueva, se copian con *Repetir toma* y salen en el Excel (Dato/Detalle) y como columnas del CSV.
+
 ## Excel para el estudio de tiempos
 
 La app solo toma los tiempos. **Archivo → Exportar Excel** (o *Excel* en el historial) arma una hoja *Estudio* para completar en la PC:

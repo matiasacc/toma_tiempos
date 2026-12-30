@@ -88,6 +88,11 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:.09em;color:var(--mut)
 .paleta button .cnt{display:block;margin-top:4px;font-size:12px;font-weight:400;color:var(--mut)}
 .paleta button.nueva{background:transparent;border:1px dashed var(--mut);color:var(--mut);text-align:center}
 .paleta button.off{opacity:.5}
+.paleta.par button{min-height:64px;border-left-color:var(--mut)}
+.paleta.par button.corre{border-left-color:var(--amb);background:var(--card);box-shadow:inset 0 0 0 2px var(--amb)}
+.paleta.par button .parT{display:block;margin-top:4px;font-size:13px;font-weight:700;color:var(--amb);font-variant-numeric:tabular-nums}
+.campo{display:flex;gap:5px;margin:5px 0;align-items:center}
+.campo button{padding:9px 11px}
 .paleta button.arrastrando{opacity:.45;outline:2px dashed var(--fg);outline-offset:-2px}
 .paleta button.destino{outline:3px solid var(--amb);outline-offset:-3px}
 body.arrastre{user-select:none;-webkit-user-select:none}
@@ -185,12 +190,20 @@ html.panel .paleta button{min-height:70px;font-size:14px}
     <div style="display:flex;gap:6px"><input id="ultCant" type="number" min="1" step="1" inputmode="numeric" title="Cantidad de unidades de este corte (ej. correas de la caja)" placeholder="Cant." style="flex:0 0 92px">
     <input id="ultDet" placeholder="Detalle del último corte (se puede dictar con el micrófono del teclado)"></div></div>
   <label class="chk"><input type="checkbox" id="cEnc"> <span id="encTxt"></span></label>
+  <div id="parBox" hidden>
+    <h2>En paralelo</h2>
+    <div id="paletaPar" class="paleta par"></div>
+    <p class="mut" style="font-size:12px;margin:4px 0">Toque corto: marca (ocurrió) · Mantener apretado: inicia / termina un tramo. No afecta el cronómetro principal; pueden correr varias a la vez.</p>
+  </div>
   <div id="tUlt" class="ult"></div>
 </section>
 
 <section id="v-datos" hidden>
   <h2>Encabezado</h2>
   <div class="grid" id="cab"></div>
+  <div class="grid" id="cabExtra" style="margin-top:8px"></div>
+  <div class="fila"><button id="bAddCampo">+ Campo adicional</button></div>
+  <p class="mut" style="font-size:12px;margin:0">Los nombres de los campos adicionales quedan para todas las tomas nuevas (se editan en ⚙ Ajustes); el valor es de cada toma.</p>
   <h2>Modo</h2>
   <div class="fila" id="modoSel"><button class="sel" data-m="sec">Secuencial</button><button class="sel" data-m="libre">Libre</button></div>
   <p class="mut" id="modoTxt" style="font-size:12px;margin:0"></p>
@@ -198,6 +211,11 @@ html.panel .paleta button{min-height:70px;font-size:14px}
   <div id="els"></div>
   <div class="fila"><button id="bAddEl">+ Agregar elemento</button></div>
   <div id="lockMsg" class="mut" style="font-size:13px"></div>
+  <div id="parDatos" hidden>
+    <h2>Actividades en paralelo</h2>
+    <div id="parEls"></div>
+    <div class="fila"><button id="bAddPar">+ Agregar actividad en paralelo</button></div>
+  </div>
   <h2>Plantillas</h2>
   <div class="fila"><select id="selTpl"></select><button id="bLoadTpl">Cargar</button></div>
   <div class="fila"><button id="bSaveTpl">Guardar desglose como plantilla</button><button id="bDelTpl">Borrar plantilla</button></div>
@@ -212,6 +230,12 @@ html.panel .paleta button{min-height:70px;font-size:14px}
     <select id="selPrec" style="flex:0 0 90px"><option value="5">5 %</option><option value="10">10 %</option></select>
     <span class="mut" style="flex:1">nivel de confianza 95 %</span></div>
   <p class="mut" style="font-size:12px;margin:4px 0">Método estadístico: N' = [ (z/k)·√(N·Σx² − (Σx)²) / Σx ]², con z = 2 (≈95 %) y k = precisión (z/k = 40 para ±5 %). N = observaciones tomadas, x = tiempo de cada observación.</p>
+  <div id="parRes" hidden>
+    <h2>Actividades en paralelo</h2>
+    <div class="tw" id="parResumen"></div>
+    <div class="tw" id="parDetalle" style="margin-top:8px"></div>
+    <p class="mut" style="font-size:12px;margin:4px 0">Duraciones de los tramos en paralelo (independientes del cronómetro principal). Excl. = no entra en el resumen.</p>
+  </div>
   <h2>Notas por observación</h2>
   <div id="notas"></div>
   <h2>Detalle de cortes</h2>
@@ -245,6 +269,10 @@ html.panel .paleta button{min-height:70px;font-size:14px}
   <div class="ajf"><label>Vibración</label><div class="seg" data-k="vibrar"><button data-v="true">Sí</button><button data-v="false">No</button></div></div>
   <div class="ajf"><label>Sonido</label><div class="seg" data-k="sonido"><button data-v="true">Sí</button><button data-v="false">No</button></div>
     <div class="nota">Un pitido corto en cada corte (útil si no mirás la pantalla).</div></div>
+  <h2>Campos adicionales del encabezado</h2>
+  <div id="ajCampos"></div>
+  <div class="fila"><button id="bAjCampo">+ Agregar campo</button></div>
+  <p class="mut" style="font-size:12px;margin:0">Ej.: Resa, Pack, Lote… Aparecen vacíos en cada toma nueva (Datos → Encabezado) y salen en el Excel y el CSV.</p>
   <h2>Tomas nuevas</h2>
   <div class="ajf"><label>Observador</label><input id="ajObs" placeholder="Nombre que se carga solo en cada toma nueva"></div>
   <div class="ajf"><label>Precisión de N'</label><div class="seg" data-k="prec"><button data-v="5">± 5 %</button><button data-v="10">± 10 %</button></div></div>
@@ -264,7 +292,7 @@ html.panel .paleta button{min-height:70px;font-size:14px}
 <div class="toast" id="toast"></div>
 
 <script>
-const VERSION='1.8.0';
+const VERSION='1.9.0';
 /* Puente con la app Android (solo existe dentro de la APK; en el navegador AND = null) */
 const AND=(typeof window.Android==='object'&&window.Android)?window.Android:null;
 /* Pantalla dividida: el documento principal muestra dos iframes de esta misma página (#panel=A y #panel=B).
@@ -288,7 +316,7 @@ const VAL={'':'','L':'Lento','N':'Normal','R':'Rápido'};
 const CAB=[['estudio','Estudio'],['maquina','Máquina / puesto'],['producto','Producto / PN'],['operario','Operario'],['observador','Observador'],['turno','Turno'],['fecha','Fecha']];
 
 /* ---------- Ajustes (compartidos por todas las pantallas y paneles) ---------- */
-const AJ_DEF={tema:'auto',texto:100,pantalla:'toma',vibrar:true,sonido:false,observador:'',prec:5,encadenar:true,unidad:'s',csv:'excel'};
+const AJ_DEF={tema:'auto',texto:100,pantalla:'toma',vibrar:true,sonido:false,observador:'',prec:5,encadenar:true,unidad:'s',csv:'excel',campos:[]};
 function leerAj(){return Object.assign({},AJ_DEF,lsGet('tt_ajustes',{}))}
 let A=leerAj();
 const UNID={s:{f:1,d:2,t:'s'},min:{f:1/60,d:4,t:'min'},cmin:{f:100/60,d:2,t:'cmin'}};
@@ -303,17 +331,33 @@ window.addEventListener('storage',e=>{if(e.key==='tt_ajustes'){A=leerAj();aplica
 
 function nuevaToma(){return{id:Date.now(),modo:'sec',
   cab:{estudio:'',maquina:'',producto:'',operario:'',observador:'',turno:'',fecha:hoy()},
-  elementos:['Elemento 1'],cortes:[],pausas:[],notas:{},prec:A.prec,
-  rt:{estado:'idle',ciclo:1,el:0,elIni:0,pausaAcc:0,pausaIni:0,encadenar:A.encadenar,tomaIni:0,excl:0,finTs:0}}}
+  elementos:['Elemento 1'],cortes:[],pausas:[],notas:{},prec:A.prec,par:[],pev:[],extra:{},
+  rt:{estado:'idle',ciclo:1,el:0,elIni:0,pausaAcc:0,pausaIni:0,encadenar:A.encadenar,tomaIni:0,excl:0,finTs:0,parA:{}}}}
 
 let T=lsGet(LS_CUR,null)||(()=>{const t=nuevaToma();t.cab.observador=A.observador;return t})();
 function migrar(t){const r=t.rt;if(r.tomaIni==null)r.tomaIni=t.cortes.length?t.cortes[0].ini:0;
-  if(r.excl==null)r.excl=0;if(r.finTs==null)r.finTs=0;if(t.prec==null)t.prec=5;if(!t.modo)t.modo='sec';return t}
+  if(r.excl==null)r.excl=0;if(r.finTs==null)r.finTs=0;if(t.prec==null)t.prec=5;if(!t.modo)t.modo='sec';
+  if(!t.par)t.par=[];if(!t.pev)t.pev=[];if(!r.parA)r.parA={};if(!t.extra)t.extra={};return t}
 migrar(T);
 function guardar(){lsSet(LS_CUR,T)}
 /* Modo secuencial: elementos fijos en orden. Modo libre: cada corte se asigna a una actividad de la botonera. */
 const LIBRE=()=>T.modo==='libre';
 /* Nombre del elemento/actividad de un corte (en modo libre puede quedar sin nombre: el = null) */
+/* Campos adicionales del encabezado: nombres en Ajustes (A.campos) + los que ya tenga la toma */
+function camposDe(t){const ex=t.extra||{};return [...new Set([...(A.campos||[]),...Object.keys(ex).filter(k=>ex[k])])].filter(k=>k&&k.trim())}
+/* Actividades en paralelo (modo secuencial): t.par = nombres; t.pev = eventos {p,tipo:'m'|'t',ini,fin,ms,ciclo,el,exc}; t.rt.parA = tramos abiertos {nombre: inicio} */
+function parMarca(nm){const r=T.rt,now=Date.now(),act=r.estado==='running'||r.estado==='paused';
+  T.pev.push({p:nm,tipo:'m',ini:now,fin:now,ms:0,ciclo:r.ciclo,el:act?r.el:null});vib(15);guardar();render();toast('Marca: '+nm)}
+function parTramo(nm){const r=T.rt,now=Date.now();
+  if(r.parA[nm]!=null){const ini=r.parA[nm];delete r.parA[nm];const pe=T.pev.find(e=>e.tipo==='t'&&e.p===nm&&e.fin==null);
+    if(pe){pe.fin=now;pe.ms=now-ini}toast(nm+': '+fU((now-ini)/1000)+' '+UN().t);vib(25)}
+  else{const act=r.estado==='running'||r.estado==='paused';r.parA[nm]=now;T.pev.push({p:nm,tipo:'t',ini:now,fin:null,ms:null,ciclo:r.ciclo,el:act?r.el:null});toast('Inicia: '+nm);vib([20,60,20])}
+  guardar();render()}
+function parCerrarTodos(now){const r=T.rt;Object.keys(r.parA||{}).forEach(nm=>{const ini=r.parA[nm],pe=T.pev.find(e=>e.tipo==='t'&&e.p===nm&&e.fin==null);if(pe){pe.fin=now;pe.ms=now-ini}});r.parA={}}
+const pp={t:null,b:null,larga:0};
+function parIni(e,b){if(e.button>0)return;pp.b=b;clearTimeout(pp.t);pp.t=setTimeout(()=>{if(pp.b!==b)return;pp.larga=Date.now();parTramo(b.dataset.p)},450)}
+function parFin(){clearTimeout(pp.t);pp.b=null}
+document.addEventListener('pointerup',parFin);document.addEventListener('pointercancel',parFin);
 function nomEl(t,c){return c.el==null?'(sin nombre)':(t.elementos[c.el]??'?')}
 /* N.º de repetición de esa actividad dentro de su observación (cada repetición se mide por separado) */
 function repDe(t,c){if(c.el==null)return '';return t.cortes.filter(x=>x.ciclo===c.ciclo&&x.el===c.el&&x.fin<=c.fin).length}
@@ -400,6 +444,7 @@ function finalizar(){const r=T.rt;if(r.estado==='idle')return;
   if((r.estado==='running'||r.estado==='paused')&&!confirm('Se descarta el tramo en curso'+(LIBRE()?'':' ('+T.elementos[r.el]+')')+'. ¿Finalizar?'))return;
   const now=Date.now();
   if(r.estado==='paused'){T.pausas.push({ciclo:r.ciclo,el:r.el,ini:r.pausaIni,fin:now,motivo:$('#pMotivo').value.trim()+' (al finalizar)'});r.excl+=now-r.pausaIni}
+  if(Object.keys(r.parA||{}).length)parCerrarTodos(now);
   if(T.cortes.some(c=>c.ciclo===r.ciclo)){r.ciclo++;r.el=0}
   r.estado='idle';r.pausaAcc=0;r.finTs=now;
   soltarWL();
@@ -424,7 +469,7 @@ function pitido(){if(!A.sonido)return;try{actx=actx||new (window.AudioContext||w
   o.connect(g);g.connect(actx.destination);o.start();o.stop(actx.currentTime+.06)}catch(e){}}
 /* Botonera: mantener apretado ~0,45 s y arrastrar sobre otro botón para reordenar. Una pulsación larga nunca corta. */
 const arr={t:null,el:null,x:0,y:0,activo:false,supr:0,dest:null};
-function vib(ms){if(!A.vibrar)return;try{if(AND)AND.vibrar(ms);else if(navigator.vibrate)navigator.vibrate(ms)}catch(e){}}
+function vib(ms){if(!A.vibrar)return;try{if(AND)AND.vibrar(Array.isArray(ms)?ms.reduce((a,b)=>a+b,0):ms);else if(navigator.vibrate)navigator.vibrate(ms)}catch(e){}}
 function arrIni(e,b){if(e.button>0)return;arr.el=b;arr.x=e.clientX;arr.y=e.clientY;arr.activo=false;arr.dest=null;
   clearTimeout(arr.t);
   arr.t=setTimeout(()=>{if(arr.el!==b)return;arr.activo=true;b.classList.add('arrastrando');document.body.classList.add('arrastre');vib(25)},450);
@@ -442,12 +487,13 @@ function arrFin(){clearTimeout(arr.t);if(!arr.el)return;
   arr.el=null}
 document.addEventListener('pointerup',arrFin);document.addEventListener('pointercancel',arrFin);
 document.addEventListener('touchmove',e=>{if(arr.activo)e.preventDefault()},{passive:false});
-document.addEventListener('contextmenu',e=>{if(e.target.closest&&e.target.closest('#paleta'))e.preventDefault()});
+document.addEventListener('contextmenu',e=>{if(e.target.closest&&e.target.closest('#paleta,#paletaPar'))e.preventDefault()});
 
 function tick(){if(tab!=='toma')return;const r=T.rt,cur=tiempoActual();
   $('#tCrono').textContent=fmtE(lectura());
   const pz=T.pausas.reduce((a,p)=>a+(p.fin-p.ini),0)+(r.estado==='paused'?Date.now()-r.pausaIni:0);
-  $('#tTot').textContent=(LIBRE()?'Tramo en curso: ':'Elemento en curso: ')+fmtE(cur)+'   ·   Pausas: '+fmtE(pz)}
+  $('#tTot').textContent=(LIBRE()?'Tramo en curso: ':'Elemento en curso: ')+fmtE(cur)+'   ·   Pausas: '+fmtE(pz);
+  const pa=r.parA||{},now=Date.now();document.querySelectorAll('#paletaPar .parT').forEach(x=>{const i=pa[x.dataset.p];if(i!=null)x.textContent='▶ '+fmtE(now-i)})}
 setInterval(tick,100);
 
 function renderToma(){const r=T.rt,N=T.elementos.length,L=LIBRE(),act=r.estado==='running'||r.estado==='paused';
@@ -476,6 +522,15 @@ function renderToma(){const r=T.rt,N=T.elementos.length,L=LIBRE(),act=r.estado==
       x.onclick=()=>{if(Date.now()-arr.supr<150)return;if(x.dataset.nueva)corteNueva();else corte(+x.dataset.i)};
       if(x.dataset.i!=null)x.addEventListener('pointerdown',e=>arrIni(e,x))})}
   $('#filaFinObs').hidden=!L;
+  $('#parBox').hidden=L;
+  if(!L){const pa=r.parA||{};
+    $('#paletaPar').innerHTML=T.par.map(nm=>{const ab=pa[nm]!=null,nm_=esc(nm),mk=T.pev.filter(e=>e.p===nm&&e.tipo==='m').length,tr=T.pev.filter(e=>e.p===nm&&e.tipo==='t'&&e.fin!=null).length;
+      return '<button class="'+(ab?'corre':'')+'" data-p="'+nm_+'">'+nm_+(ab?'<span class="parT" data-p="'+nm_+'"></span>':'<span class="cnt">'+(mk?'marcas ×'+mk:'')+(mk&&tr?' · ':'')+(tr?'tramos ×'+tr:'')+((mk||tr)?'':'&nbsp;')+'</span>')+'</button>'}).join('')+
+      '<button class="nueva" data-nuevapar="1">+ En paralelo</button>';
+    $('#paletaPar').querySelectorAll('button').forEach(x=>{
+      if(x.dataset.nuevapar){x.onclick=()=>{const n=(prompt('Nombre de la actividad en paralelo:')||'').trim();if(!n)return;if(!T.par.includes(n))T.par.push(n);guardar();render()};return}
+      x.addEventListener('pointerdown',e=>parIni(e,x));
+      x.onclick=()=>{if(Date.now()-pp.larga<600)return;parMarca(x.dataset.p)}})}
   $('#bFinObs').disabled=!(r.estado==='running'&&cObs.length);
   $('#encTxt').textContent=L?'Encadenar observaciones (al tocar Fin de observación arranca la siguiente)':'Encadenar observaciones (al cortar el último elemento arranca la observación siguiente)';
   $('#bPausa').textContent=r.estado==='paused'?'Reanudar':'Pausa';
@@ -495,6 +550,21 @@ function renderToma(){const r=T.rt,N=T.elementos.length,L=LIBRE(),act=r.estado==
 function renderDatos(){
   $('#cab').innerHTML=CAB.map(([k,l])=>'<div><label>'+l+'</label><input data-k="'+k+'" value="'+esc(T.cab[k])+'"'+(k==='fecha'?' type="date"':'')+'></div>').join('');
   $('#cab').querySelectorAll('input').forEach(i=>i.oninput=()=>{T.cab[i.dataset.k]=i.value;guardar()});
+  T.extra=T.extra||{};
+  $('#cabExtra').innerHTML=camposDe(T).map(k=>'<div><label>'+esc(k)+'</label><input data-x="'+esc(k)+'" value="'+esc(T.extra[k]||'')+'"></div>').join('');
+  $('#cabExtra').querySelectorAll('input').forEach(i=>i.oninput=()=>{T.extra[i.dataset.x]=i.value;guardar()});
+  $('#parDatos').hidden=LIBRE();
+  $('#parEls').innerHTML=T.par.length?T.par.map((n,i)=>{const ne=T.pev.filter(e=>e.p===n).length;
+      return '<div class="el"><span>'+(i+1)+'</span><input data-pi="'+i+'" value="'+esc(n)+'"><button data-pu="'+i+'">↑</button><button data-pr="'+i+'">✕</button>'+(ne?'<span class="mut" style="width:auto;font-size:12px">'+ne+' reg.</span>':'')+'</div>'}).join('')
+    :'<p class="mut" style="font-size:13px">Opcional: actividades que ocurren en paralelo a la principal (ej. el operario atiende otra máquina). También se crean en la toma con "+ En paralelo".</p>';
+  $('#parEls').querySelectorAll('input').forEach(i=>i.onchange=()=>{const k=+i.dataset.pi,vie=T.par[k],nu=i.value.trim();
+    if(!nu||nu===vie||T.par.includes(nu)){i.value=vie;return}
+    T.par[k]=nu;T.pev.forEach(e=>{if(e.p===vie)e.p=nu});if(T.rt.parA[vie]!=null){T.rt.parA[nu]=T.rt.parA[vie];delete T.rt.parA[vie]}guardar()});
+  $('#parEls').querySelectorAll('button').forEach(b=>b.onclick=()=>{
+    if(b.dataset.pu!=null){const k=+b.dataset.pu;if(k>0)[T.par[k-1],T.par[k]]=[T.par[k],T.par[k-1]]}
+    else{const k=+b.dataset.pr,n=T.par[k];if(T.rt.parA[n]!=null){toast('Terminá primero el tramo en curso de "'+n+'"');return}
+      if(T.pev.some(e=>e.p===n)&&!confirm('"'+n+'" tiene registros. Se saca de la botonera, pero sus registros quedan. ¿Seguir?'))return;T.par.splice(k,1)}
+    guardar();renderDatos()});
   const L=LIBRE(),hay=T.cortes.length>0,quieto=!hay&&T.rt.estado==='idle';
   document.querySelectorAll('#modoSel button').forEach(b=>{b.classList.toggle('on',b.dataset.m===T.modo);b.disabled=!quieto&&b.dataset.m!==T.modo});
   $('#modoTxt').textContent=L?'Sin desglose previo: cada corte se asigna tocando la actividad que terminó; las actividades nuevas se crean durante la toma con "+ Nueva". Cada repetición se mide por separado y se numera sola. La observación se cierra con "Fin de observación".'
@@ -524,6 +594,9 @@ $('#modoSel').querySelectorAll('button').forEach(b=>b.onclick=()=>{const m=b.dat
   if(m==='libre'&&T.elementos.length===1&&T.elementos[0]==='Elemento 1')T.elementos=[];
   if(m==='sec'&&!T.elementos.length)T.elementos=['Elemento 1'];
   guardar();renderDatos()});
+$('#bAddPar').onclick=()=>{const n=(prompt('Nombre de la actividad en paralelo:')||'').trim();if(!n||T.par.includes(n))return;T.par.push(n);guardar();renderDatos()};
+$('#bAddCampo').onclick=()=>{const n=(prompt('Nombre del campo (ej. Resa, Pack):')||'').trim();if(!n)return;
+  A.campos=A.campos||[];if(!A.campos.includes(n)){A.campos.push(n);guardarAj()}renderDatos()};
 $('#bAddEl').onclick=()=>{T.elementos.push((LIBRE()?'Actividad ':'Elemento ')+(T.elementos.length+1));guardar();renderDatos()};
 $('#bSaveTpl').onclick=()=>{const n=prompt('Nombre de la plantilla:',T.cab.maquina||'');if(!n)return;const t=lsGet(LS_TPL,{});t[n]=T.elementos.slice();lsSet(LS_TPL,t);renderDatos();toast('Plantilla guardada')};
 $('#bLoadTpl').onclick=()=>{const n=$('#selTpl').value;if(!n)return;T.elementos=lsGet(LS_TPL,{})[n].slice();guardar();renderDatos()};
@@ -640,6 +713,7 @@ function renderRes(){const C=ciclos(),L=LIBRE();
   if(!C.length){$('#tabla').innerHTML='<p class="mut" style="padding:10px">Todavía no hay cortes.</p>';$('#notas').innerHTML='';$('#detalle').innerHTML='';return}
   $('#tabla').innerHTML=L?tablaLibre(C):tablaSec(C);
   $('#detalle').innerHTML=tablaDetalle();
+  renderParRes();
   document.querySelectorAll('#v-res select[data-v]').forEach(s=>s.onchange=()=>{T.cortes[+s.dataset.v].val=s.value;guardar();renderRes()});
   document.querySelectorAll('#v-res select[data-a]').forEach(s=>s.onchange=()=>{T.cortes[+s.dataset.a].el=s.value===''?null:+s.value;guardar();renderRes()});
   document.querySelectorAll('#v-res input[data-d]').forEach(i=>i.oninput=()=>{T.cortes[+i.dataset.d].det=i.value;guardar()});
@@ -647,18 +721,36 @@ function renderRes(){const C=ciclos(),L=LIBRE();
   document.querySelectorAll('#v-res input[data-q]').forEach(i=>i.onchange=()=>{const q=Math.max(1,Math.round(+i.value||1));T.cortes[+i.dataset.q].q=q>1?q:undefined;guardar();setTimeout(renderRes,0)});
   $('#notas').innerHTML=C.map(c=>'<div class="el"><span>O'+c+'</span><input data-c="'+c+'" value="'+esc(T.notas[c]||'')+'" placeholder="Nota"></div>').join('');
   $('#notas').querySelectorAll('input').forEach(i=>i.oninput=()=>{T.notas[i.dataset.c]=i.value;guardar()})}
+function renderParRes(){const ev=(T.pev||[]).filter(e=>!(e.tipo==='t'&&e.fin==null));$('#parRes').hidden=!ev.length;if(!ev.length)return;
+  const u=UN().t,nombres=[...new Set([...T.par,...ev.map(e=>e.p)])].filter(n=>ev.some(e=>e.p===n));
+  let h='<table><tr><th>Actividad</th><th>Marcas</th><th>Tramos</th><th>Media ['+u+']</th><th>Mín</th><th>Máx</th></tr>';
+  nombres.forEach(n=>{const v=ev.filter(e=>e.p===n&&!e.exc),mk=v.filter(e=>e.tipo==='m').length,d=v.filter(e=>e.tipo==='t').map(e=>e.ms/1000);
+    h+='<tr><td>'+esc(n)+'</td><td>'+mk+'</td><td>'+d.length+'</td>'+(d.length?(x=>'<td>'+f2(x.m)+'</td><td>'+f2(x.mi)+'</td><td>'+f2(x.ma)+'</td>')(est(d)):'<td>—</td><td>—</td><td>—</td>')+'</tr>'});
+  $('#parResumen').innerHTML=h+'</table>';
+  let d='<table><tr><th>Actividad</th><th>Tipo</th><th>Obs</th><th style="text-align:left">Elemento principal</th><th>Inicio</th><th>Fin</th><th>Duración ['+u+']</th><th>Excl.</th></tr>';
+  T.pev.map((e,k)=>({e,k})).filter(({e})=>!(e.tipo==='t'&&e.fin==null)).sort((a,b)=>a.e.ini-b.e.ini).forEach(({e,k})=>{
+    d+='<tr'+(e.exc?' class="exc"':'')+'><td>'+esc(e.p)+'</td><td>'+(e.tipo==='m'?'Marca':'Tramo')+'</td><td>O'+e.ciclo+'</td><td style="text-align:left">'+(e.el==null?'—':esc(T.elementos[e.el]??'?'))+'</td>'+
+      '<td>'+fmtH(e.ini)+'</td><td>'+(e.tipo==='m'?'':fmtH(e.fin))+'</td><td>'+(e.tipo==='m'?'':f2(e.ms/1000))+'</td>'+
+      '<td style="text-align:center"><input type="checkbox" data-px="'+k+'"'+(e.exc?' checked':'')+' style="width:auto"></td></tr>'});
+  $('#parDetalle').innerHTML=d+'</table>';
+  $('#parDetalle').querySelectorAll('input[data-px]').forEach(i=>i.onchange=()=>{T.pev[+i.dataset.px].exc=i.checked||undefined;guardar();renderRes()})}
 $('#selPrec').onchange=e=>{T.prec=+e.target.value;guardar();renderRes()};
 
 /* ---------- Archivo / CSV ---------- */
 function aCSV(t){const XL=A.csv!=='std',SEP=XL?';':',',u=UN();
   const q=s=>{s=String(s??'');return (s.includes(SEP)||/["\n\r]/.test(s))?'"'+s.replace(/"/g,'""')+'"':s};
   const n=seg=>{const v=fU(seg);return XL?v.replace('.',','):v};
-  const head=['Estudio','Maquina','Producto','Operario','Observador','Turno','Fecha','Modo','Observacion','Orden','Elemento','Rep','Inicio','Fin','Lectura_'+u.t,'Tiempo_'+u.t,'Cantidad','Pausa_'+u.t,'Valoracion','Excluida','Detalle','Motivo_pausa','Nota'];
+  const CX=camposDe(t),vx=CX.map(k=>(t.extra||{})[k]||'');
+  const head=['Estudio','Maquina','Producto','Operario','Observador','Turno','Fecha'].concat(CX).concat(['Modo','Observacion','Orden','Elemento','Rep','Inicio','Fin','Lectura_'+u.t,'Tiempo_'+u.t,'Cantidad','Pausa_'+u.t,'Valoracion','Excluida','Detalle','Motivo_pausa','Nota','Tipo']);
   let prev=null,ord=0;
   const rows=ordenados(t).map(({c})=>{if(c.ciclo!==prev){prev=c.ciclo;ord=0}ord++;return [
-    t.cab.estudio,t.cab.maquina,t.cab.producto,t.cab.operario,t.cab.observador,t.cab.turno,t.cab.fecha,t.modo==='libre'?'Libre':'Secuencial',
+    t.cab.estudio,t.cab.maquina,t.cab.producto,t.cab.operario,t.cab.observador,t.cab.turno,t.cab.fecha,...vx,t.modo==='libre'?'Libre':'Secuencial',
     c.ciclo,ord,nomEl(t,c),repDe(t,c),fmtH(c.ini),fmtH(c.fin),c.lect!=null?n(c.lect/1000):'',n(c.ms/1000),cant(c),n(c.pausaMs/1000),VAL[c.val]||'',c.exc?'Sí':'No',c.det||'',
-    t.pausas.filter(p=>p.ciclo===c.ciclo&&p.ini>=c.ini&&p.ini<=c.fin).map(p=>p.motivo||'s/motivo').join(' | '),t.notas[c.ciclo]||''].map(q).join(SEP)});
+    t.pausas.filter(p=>p.ciclo===c.ciclo&&p.ini>=c.ini&&p.ini<=c.fin).map(p=>p.motivo||'s/motivo').join(' | '),t.notas[c.ciclo]||'','Principal'].map(q).join(SEP)});
+  (t.pev||[]).filter(e=>!(e.tipo==='t'&&e.fin==null)).sort((a,b)=>a.ini-b.ini).forEach(e=>rows.push([
+    t.cab.estudio,t.cab.maquina,t.cab.producto,t.cab.operario,t.cab.observador,t.cab.turno,t.cab.fecha,...vx,t.modo==='libre'?'Libre':'Secuencial',
+    e.ciclo,'',e.p,'',fmtH(e.ini),e.tipo==='m'?'':fmtH(e.fin),'',e.tipo==='m'?'':n(e.ms/1000),'','','',e.exc?'Sí':'No',
+    e.el==null?'':'Durante: '+(t.elementos[e.el]??''),'','',e.tipo==='m'?'Paralela (marca)':'Paralela (tramo)'].map(q).join(SEP)));
   return [head.join(SEP),...rows].join('\r\n')}
 /* ---------- Excel (.xlsx) ----------
    Se arma a mano (OOXML + ZIP sin compresión), sin librerías: funciona sin conexión en la APK, la web y el HTML suelto.
@@ -686,6 +778,7 @@ function aXLSX(t){
   const NC=E.nc,dat=[['Estudio',t.cab.estudio],['Máquina / puesto',t.cab.maquina],['Producto / PN',t.cab.producto],['Operario',t.cab.operario],['Observador',t.cab.observador],
     ['Turno',t.cab.turno],['Fecha',t.cab.fecha],['Modo de toma',t.modo==='libre'?'Libre':'Secuencial'],['Observaciones cerradas',NC],['Precisión N\' (± %)',t.prec||5],
     ['Unidad de tiempo',u.t],['Suplementos: tabla OIT de',t.sexo==='M'?'Mujeres':'Hombres']];
+  {const ix=dat.findIndex(d=>d[0]==='Observador')+1;dat.splice(ix,0,...camposDe(t).map(k=>[k,(t.extra||{})[k]||'']))}   // campos adicionales, después de Observador
   let rNC,rPR,rSX;dat.forEach(([a,b])=>{put(r,0,a);put(r,1,b??'',typeof b==='number'?7:0);if(a==='Observaciones cerradas')rNC=r;if(a.startsWith('Precisión'))rPR=r;if(a.startsWith('Suplementos'))rSX=r;r++});
   const nOpc=OIT.reduce((a,c)=>a+c.o.length,0);
   r++;put(r,0,'TIEMPO ESTÁNDAR POR ACTIVIDAD ['+u.t+']',3);r++;
@@ -732,6 +825,23 @@ function aXLSX(t){
     put(R,0,nomEl(t,c));put(R,1,c.ciclo,7);put(R,2,ord,7);put(R,3,repDe(t,c)||'',7);put(R,4,fmtH(c.ini));put(R,5,fmtH(c.fin));
     put(R,6,tx(c.ms/1000),fT);put(R,7,cant(c),6);put(R,8,tx(c.pausaMs/1000),fT);put(R,9,VAL[c.val]||'');put(R,10,c.exc?'Sí':'No');put(R,11,c.det||'');
     put(R,12,t.pausas.filter(p=>p.ciclo===c.ciclo&&p.ini>=c.ini&&p.ini<=c.fin).map(p=>p.motivo||'s/motivo').join(' | '));put(R,13,t.notas[c.ciclo]||'')});
+  // Actividades en paralelo (tramos con duración y marcas), independientes del cronómetro principal
+  const PE=(t.pev||[]).filter(e=>!(e.tipo==='t'&&e.fin==null)).sort((a,b)=>a.ini-b.ini);let rPE0=0,rPE1=0;
+  if(PE.length){const nomP=[...new Set([...(t.par||[]),...PE.map(e=>e.p)])].filter(n=>PE.some(e=>e.p===n));
+    let rp=rD1+3;put(rp,0,'ACTIVIDADES EN PARALELO',3);rp++;
+    ['Actividad','Marcas','Tramos','Duración media ['+u.t+']','Mín','Máx'].forEach((h,c)=>put(rp,c,h,2));rp++;
+    const rS0=rp;rp+=nomP.length;rp+=1;
+    ['Actividad','Tipo','Obs','Elemento principal','Inicio','Fin','Duración ['+u.t+']','Excluida'].forEach((h,c)=>put(rp,c,h,2));rp++;
+    rPE0=rp;rPE1=rp+PE.length-1;
+    const PA=`$A$${rPE0}:$A$${rPE1}`,PT=`$B$${rPE0}:$B$${rPE1}`,PD=`$G$${rPE0}:$G$${rPE1}`,PX=`$H$${rPE0}:$H$${rPE1}`;
+    nomP.forEach((nm,j)=>{const R=rS0+j,A=`$A${R}`,v=PE.filter(e=>e.p===nm&&!e.exc),d=v.filter(e=>e.tipo==='t').map(e=>e.ms/1000);
+      put(R,0,nm);put(R,1,v.filter(e=>e.tipo==='m').length,7,`COUNTIFS(${PA},${A},${PT},"Marca",${PX},"<>Sí")`);
+      put(R,2,d.length,7,`COUNTIFS(${PA},${A},${PT},"Tramo",${PX},"<>Sí")`);
+      put(R,3,d.length?tx(d.reduce((a,b)=>a+b,0)/d.length):null,fT,`IFERROR(AVERAGEIFS(${PD},${PA},${A},${PT},"Tramo",${PX},"<>Sí"),"")`);
+      put(R,4,d.length?tx(Math.min(...d)):null,fT,`IF(C${R}=0,"",MINIFS(${PD},${PA},${A},${PT},"Tramo",${PX},"<>Sí"))`);
+      put(R,5,d.length?tx(Math.max(...d)):null,fT,`IF(C${R}=0,"",MAXIFS(${PD},${PA},${A},${PT},"Tramo",${PX},"<>Sí"))`)});
+    PE.forEach((e,j)=>{const R=rPE0+j;put(R,0,e.p);put(R,1,e.tipo==='m'?'Marca':'Tramo');put(R,2,e.ciclo,7);put(R,3,e.el==null?'':(t.elementos[e.el]??''));
+      put(R,4,fmtH(e.ini));put(R,5,e.tipo==='m'?'':fmtH(e.fin));put(R,6,e.tipo==='m'?null:tx(e.ms/1000),fT);put(R,7,e.exc?'Sí':'No')})}
   // XML de la hoja
   const celda=(R,c,o)=>{const ref=colL(c)+R,st=o.st?` s="${o.st}"`:'';
     if(o.f)return `<c r="${ref}"${st}${typeof o.v==='string'?' t="str"':''}><f>${xe(o.f)}</f>${o.v!=null&&o.v!==''?`<v>${xe(o.v)}</v>`:''}</c>`;
@@ -743,6 +853,7 @@ function aXLSX(t){
   const cols='<cols>'+W.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join('')+'</cols>';
   const vals=[`<dataValidation type="list" allowBlank="1" sqref="B${rSX}"><formula1>"Hombres,Mujeres"</formula1></dataValidation>`];
   if(orden.length)vals.push(`<dataValidation type="list" allowBlank="1" sqref="K${rD0}:K${rD1}"><formula1>"Sí,No"</formula1></dataValidation>`);
+  if(rPE0)vals.push(`<dataValidation type="list" allowBlank="1" sqref="H${rPE0}:H${rPE1}"><formula1>"Sí,No"</formula1></dataValidation>`);
   if(nAct)OIT.forEach((c,x)=>{if(c.fijo)return;
     const l=[...new Set(c.o.flatMap(o=>[o[1],o[2]]).filter(v=>v!=null))].sort((a,b)=>a-b).join(',');
     vals.push(`<dataValidation type="list" errorStyle="warning" allowBlank="1" showErrorMessage="1" error="Valor fuera de la tabla OIT" sqref="${colL(5+x)}${r0}:${colL(5+x)}${r1}"><formula1>"${l}"</formula1></dataValidation>`)});
@@ -832,9 +943,9 @@ $('#verTxt').textContent='Toma de Tiempos v'+VERSION+(AND?' · app Android':' ·
 /* repetir=false: toma en blanco (solo conserva observador y modo). repetir=true: copia encabezado y desglose */
 function empezarToma(repetir){if(T.rt.estado!=='idle'){toast('Finalizá la toma actual primero');return}
   if(T.cortes.length&&!confirm('La toma actual se guarda en el historial. ¿Empezar '+(repetir?'la repetición':'una nueva')+'?'))return;
-  if(T.cortes.length)guardarHist();const el=T.elementos.slice(),cab=Object.assign({},T.cab),modo=T.modo,est=T.est,sexo=T.sexo;
+  if(T.cortes.length)guardarHist();const el=T.elementos.slice(),cab=Object.assign({},T.cab),modo=T.modo,est=T.est,sexo=T.sexo,par=(T.par||[]).slice(),extra=Object.assign({},T.extra||{});
   T=nuevaToma();T.modo=modo;T.cab.observador=A.observador||cab.observador;
-  if(repetir){T.elementos=el;T.est=JSON.parse(JSON.stringify(est||[]));T.sexo=sexo;['estudio','maquina','producto','turno'].forEach(k=>T.cab[k]=cab[k])}
+  if(repetir){T.elementos=el;T.est=JSON.parse(JSON.stringify(est||[]));T.sexo=sexo;T.par=par;T.extra=extra;['estudio','maquina','producto','turno'].forEach(k=>T.cab[k]=cab[k])}
   else T.elementos=modo==='libre'?[]:['Elemento 1'];
   guardar();go('datos');toast(repetir?'Repetición: se copió el encabezado y el desglose':'Nueva toma en blanco')}
 $('#bNueva').onclick=()=>empezarToma(false);
@@ -859,7 +970,18 @@ function go(t){tab=t;document.querySelectorAll('nav button').forEach(b=>b.classL
 function render(){({toma:renderToma,datos:renderDatos,res:renderRes,arch:renderArch,aj:renderAj})[tab]()}
 function renderAj(){
   document.querySelectorAll('#v-aj .seg').forEach(g=>g.querySelectorAll('button').forEach(b=>b.classList.toggle('on',String(A[g.dataset.k])===b.dataset.v)));
-  if(document.activeElement!==$('#ajObs'))$('#ajObs').value=A.observador}
+  if(document.activeElement!==$('#ajObs'))$('#ajObs').value=A.observador;
+  const C=A.campos||[];
+  $('#ajCampos').innerHTML=C.length?C.map((n,i)=>'<div class="campo"><input data-ci="'+i+'" value="'+esc(n)+'"><button data-cu="'+i+'">↑</button><button data-cr="'+i+'">✕</button></div>').join('')
+    :'<p class="mut" style="font-size:13px">Sin campos adicionales.</p>';
+  $('#ajCampos').querySelectorAll('input').forEach(i=>i.onchange=()=>{const k=+i.dataset.ci,vie=A.campos[k],nu=i.value.trim();
+    if(!nu||A.campos.includes(nu)){i.value=vie;return}
+    A.campos[k]=nu;if(T.extra&&T.extra[vie]!=null){T.extra[nu]=T.extra[vie];delete T.extra[vie];guardar()}guardarAj()});
+  $('#ajCampos').querySelectorAll('button').forEach(b=>b.onclick=()=>{
+    if(b.dataset.cu!=null){const k=+b.dataset.cu;if(k>0)[A.campos[k-1],A.campos[k]]=[A.campos[k],A.campos[k-1]]}
+    else{const k=+b.dataset.cr;if(!confirm('¿Quitar el campo "'+A.campos[k]+'" de las tomas nuevas? (las tomas que ya lo tengan completado lo conservan)'))return;A.campos.splice(k,1)}
+    guardarAj();renderAj()})}
+$('#bAjCampo').onclick=()=>{const n=(prompt('Nombre del campo (ej. Resa, Pack):')||'').trim();if(!n)return;A.campos=A.campos||[];if(!A.campos.includes(n))A.campos.push(n);guardarAj();renderAj()};
 document.querySelectorAll('#v-aj .seg').forEach(g=>g.querySelectorAll('button').forEach(b=>b.onclick=()=>{
   const v=b.dataset.v;A[g.dataset.k]=v==='true'?true:v==='false'?false:/^\d+$/.test(v)?+v:v;guardarAj();
   if(g.dataset.k==='pantalla'){if(A.pantalla==='siempre')pedirWL();else if(A.pantalla==='nunca'||T.rt.estado==='idle')soltarWL()}
