@@ -22,9 +22,9 @@ Teclado (notebook): Espacio/Enter = corte · P = pausa · Ctrl+Z = deshacer · e
 
 En modo libre las actividades se pueden borrar y reordenar aunque ya tengan cortes (los cortes de una actividad borrada quedan "sin nombre"). En la botonera, **mantener apretado un botón y arrastrarlo** sobre otro cambia el orden; una pulsación larga nunca registra un corte.
 
-## Actividades en paralelo (modo secuencial)
+## Actividades en paralelo
 
-Mientras se mide la secuencia principal (ej. la máquina), una botonera aparte registra lo que pasa en paralelo (ej. el operario atiende otra máquina en los tiempos libres): **toque corto = marca** (ocurrió, con hora y elemento principal en curso) y **mantener apretado = inicia / termina un tramo** (mide su duración). No toca el cronómetro principal y pueden correr varias a la vez; *Finalizar* cierra los tramos abiertos. En *Resultados* y en el Excel salen el resumen (marcas, tramos, duración media/mín/máx) y el detalle, con *Excluida*.
+En los dos modos, mientras se mide lo principal (ej. la máquina), una botonera aparte en naranja, debajo de la principal, registra lo que pasa en paralelo (ej. el operario atiende otra máquina en los tiempos libres): **toque corto = marca** (ocurrió, con hora y elemento principal en curso) y **mantener apretado = inicia / termina un tramo** (mide su duración). No toca el cronómetro principal y pueden correr varias a la vez; *Finalizar* cierra los tramos abiertos. En *Resultados* y en el Excel salen el resumen (marcas, tramos, duración media/mín/máx) y el detalle, con *Excluida*.
 
 ## Campos adicionales del encabezado
 

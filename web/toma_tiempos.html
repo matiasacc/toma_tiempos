@@ -15,12 +15,12 @@
 <style>
 /* Paleta sobria: azul pizarra + un solo acento celeste (--amb = acento). Sin redondeos grandes ni tarjetas. */
 :root{--bg:#eceeef;--fg:#16202a;--mut:#5a6570;--line:#c6cdd3;--card:#f8f9fa;--btn:#d9dfe4;--acc:#1b2a38;--accfg:#eef3f7;
-  --amb:#2f86cf;--ambfg:#ffffff;--warn:#a35a06;--disp:#121b24;--dispfg:#eef3f7;--dispmut:#8796a4}
+  --amb:#2f86cf;--ambfg:#ffffff;--par:#c06a12;--parbg:#fbf1e6;--warn:#a35a06;--disp:#121b24;--dispfg:#eef3f7;--dispmut:#8796a4}
 /* Tema: automático (según el sistema), claro u oscuro (Ajustes) */
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0d1217;--fg:#e3e9ee;--mut:#8593a0;--line:#26323d;--card:#141b22;--btn:#212c37;--acc:#18232e;--accfg:#e3e9ee;
-  --amb:#4aa3e6;--ambfg:#0b1117;--warn:#e3a243;--disp:#070b0f;--dispfg:#eef3f7;--dispmut:#71808d;color-scheme:dark}}
+  --amb:#4aa3e6;--ambfg:#0b1117;--par:#e5a04a;--parbg:#2a2117;--warn:#e3a243;--disp:#070b0f;--dispfg:#eef3f7;--dispmut:#71808d;color-scheme:dark}}
 :root[data-theme=dark]{--bg:#0d1217;--fg:#e3e9ee;--mut:#8593a0;--line:#26323d;--card:#141b22;--btn:#212c37;--acc:#18232e;--accfg:#e3e9ee;
-  --amb:#4aa3e6;--ambfg:#0b1117;--warn:#e3a243;--disp:#070b0f;--dispfg:#eef3f7;--dispmut:#71808d;color-scheme:dark}
+  --amb:#4aa3e6;--ambfg:#0b1117;--par:#e5a04a;--parbg:#2a2117;--warn:#e3a243;--disp:#070b0f;--dispfg:#eef3f7;--dispmut:#71808d;color-scheme:dark}
 :root[data-theme=light]{color-scheme:light}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -88,9 +88,11 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:.09em;color:var(--mut)
 .paleta button .cnt{display:block;margin-top:4px;font-size:12px;font-weight:400;color:var(--mut)}
 .paleta button.nueva{background:transparent;border:1px dashed var(--mut);color:var(--mut);text-align:center}
 .paleta button.off{opacity:.5}
-.paleta.par button{min-height:64px;border-left-color:var(--mut)}
-.paleta.par button.corre{border-left-color:var(--amb);background:var(--card);box-shadow:inset 0 0 0 2px var(--amb)}
-.paleta.par button .parT{display:block;margin-top:4px;font-size:13px;font-weight:700;color:var(--amb);font-variant-numeric:tabular-nums}
+.paleta.par button{min-height:64px;border-left-color:var(--par);background:var(--parbg)}
+.paleta.par button.nueva{background:transparent;border:1px dashed var(--par);color:var(--par)}
+.paleta.par button.corre{box-shadow:inset 0 0 0 2px var(--par)}
+.paleta.par button .parT{display:block;margin-top:4px;font-size:13px;font-weight:700;color:var(--par);font-variant-numeric:tabular-nums}
+#parBox h2{color:var(--par);border-bottom-color:var(--par)}
 .campo{display:flex;gap:5px;margin:5px 0;align-items:center}
 .campo button{padding:9px 11px}
 .paleta button.arrastrando{opacity:.45;outline:2px dashed var(--fg);outline-offset:-2px}
@@ -292,7 +294,7 @@ html.panel .paleta button{min-height:70px;font-size:14px}
 <div class="toast" id="toast"></div>
 
 <script>
-const VERSION='1.9.0';
+const VERSION='1.9.1';
 /* Puente con la app Android (solo existe dentro de la APK; en el navegador AND = null) */
 const AND=(typeof window.Android==='object'&&window.Android)?window.Android:null;
 /* Pantalla dividida: el documento principal muestra dos iframes de esta misma página (#panel=A y #panel=B).
@@ -345,17 +347,17 @@ const LIBRE=()=>T.modo==='libre';
 /* Nombre del elemento/actividad de un corte (en modo libre puede quedar sin nombre: el = null) */
 /* Campos adicionales del encabezado: nombres en Ajustes (A.campos) + los que ya tenga la toma */
 function camposDe(t){const ex=t.extra||{};return [...new Set([...(A.campos||[]),...Object.keys(ex).filter(k=>ex[k])])].filter(k=>k&&k.trim())}
-/* Actividades en paralelo (modo secuencial): t.par = nombres; t.pev = eventos {p,tipo:'m'|'t',ini,fin,ms,ciclo,el,exc}; t.rt.parA = tramos abiertos {nombre: inicio} */
-function parMarca(nm){const r=T.rt,now=Date.now(),act=r.estado==='running'||r.estado==='paused';
+/* Actividades en paralelo (ambos modos; en libre no se asocia elemento): t.par = nombres; t.pev = eventos {p,tipo:'m'|'t',ini,fin,ms,ciclo,el,exc}; t.rt.parA = tramos abiertos {nombre: inicio} */
+function parMarca(nm){const r=T.rt,now=Date.now(),act=(r.estado==='running'||r.estado==='paused')&&!LIBRE();
   T.pev.push({p:nm,tipo:'m',ini:now,fin:now,ms:0,ciclo:r.ciclo,el:act?r.el:null});vib(15);guardar();render();toast('Marca: '+nm)}
 function parTramo(nm){const r=T.rt,now=Date.now();
   if(r.parA[nm]!=null){const ini=r.parA[nm];delete r.parA[nm];const pe=T.pev.find(e=>e.tipo==='t'&&e.p===nm&&e.fin==null);
     if(pe){pe.fin=now;pe.ms=now-ini}toast(nm+': '+fU((now-ini)/1000)+' '+UN().t);vib(25)}
-  else{const act=r.estado==='running'||r.estado==='paused';r.parA[nm]=now;T.pev.push({p:nm,tipo:'t',ini:now,fin:null,ms:null,ciclo:r.ciclo,el:act?r.el:null});toast('Inicia: '+nm);vib([20,60,20])}
+  else{const act=(r.estado==='running'||r.estado==='paused')&&!LIBRE();r.parA[nm]=now;T.pev.push({p:nm,tipo:'t',ini:now,fin:null,ms:null,ciclo:r.ciclo,el:act?r.el:null});toast('Inicia: '+nm);vib([20,60,20])}
   guardar();render()}
 function parCerrarTodos(now){const r=T.rt;Object.keys(r.parA||{}).forEach(nm=>{const ini=r.parA[nm],pe=T.pev.find(e=>e.tipo==='t'&&e.p===nm&&e.fin==null);if(pe){pe.fin=now;pe.ms=now-ini}});r.parA={}}
 const pp={t:null,b:null,larga:0};
-function parIni(e,b){if(e.button>0)return;pp.b=b;clearTimeout(pp.t);pp.t=setTimeout(()=>{if(pp.b!==b)return;pp.larga=Date.now();parTramo(b.dataset.p)},450)}
+function parIni(e,b){if(e.button>0)return;pp.b=b;pp.larga=0;clearTimeout(pp.t);pp.t=setTimeout(()=>{if(pp.b!==b)return;pp.larga=1;parTramo(b.dataset.p)},450)}   // larga=1: anula solo el click de esta misma pulsación
 function parFin(){clearTimeout(pp.t);pp.b=null}
 document.addEventListener('pointerup',parFin);document.addEventListener('pointercancel',parFin);
 function nomEl(t,c){return c.el==null?'(sin nombre)':(t.elementos[c.el]??'?')}
@@ -522,15 +524,15 @@ function renderToma(){const r=T.rt,N=T.elementos.length,L=LIBRE(),act=r.estado==
       x.onclick=()=>{if(Date.now()-arr.supr<150)return;if(x.dataset.nueva)corteNueva();else corte(+x.dataset.i)};
       if(x.dataset.i!=null)x.addEventListener('pointerdown',e=>arrIni(e,x))})}
   $('#filaFinObs').hidden=!L;
-  $('#parBox').hidden=L;
-  if(!L){const pa=r.parA||{};
+  $('#parBox').hidden=false;
+  {const pa=r.parA||{};
     $('#paletaPar').innerHTML=T.par.map(nm=>{const ab=pa[nm]!=null,nm_=esc(nm),mk=T.pev.filter(e=>e.p===nm&&e.tipo==='m').length,tr=T.pev.filter(e=>e.p===nm&&e.tipo==='t'&&e.fin!=null).length;
       return '<button class="'+(ab?'corre':'')+'" data-p="'+nm_+'">'+nm_+(ab?'<span class="parT" data-p="'+nm_+'"></span>':'<span class="cnt">'+(mk?'marcas ×'+mk:'')+(mk&&tr?' · ':'')+(tr?'tramos ×'+tr:'')+((mk||tr)?'':'&nbsp;')+'</span>')+'</button>'}).join('')+
       '<button class="nueva" data-nuevapar="1">+ En paralelo</button>';
     $('#paletaPar').querySelectorAll('button').forEach(x=>{
       if(x.dataset.nuevapar){x.onclick=()=>{const n=(prompt('Nombre de la actividad en paralelo:')||'').trim();if(!n)return;if(!T.par.includes(n))T.par.push(n);guardar();render()};return}
       x.addEventListener('pointerdown',e=>parIni(e,x));
-      x.onclick=()=>{if(Date.now()-pp.larga<600)return;parMarca(x.dataset.p)}})}
+      x.onclick=()=>{if(pp.larga){pp.larga=0;return}parMarca(x.dataset.p)}})}
   $('#bFinObs').disabled=!(r.estado==='running'&&cObs.length);
   $('#encTxt').textContent=L?'Encadenar observaciones (al tocar Fin de observación arranca la siguiente)':'Encadenar observaciones (al cortar el último elemento arranca la observación siguiente)';
   $('#bPausa').textContent=r.estado==='paused'?'Reanudar':'Pausa';
@@ -553,7 +555,7 @@ function renderDatos(){
   T.extra=T.extra||{};
   $('#cabExtra').innerHTML=camposDe(T).map(k=>'<div><label>'+esc(k)+'</label><input data-x="'+esc(k)+'" value="'+esc(T.extra[k]||'')+'"></div>').join('');
   $('#cabExtra').querySelectorAll('input').forEach(i=>i.oninput=()=>{T.extra[i.dataset.x]=i.value;guardar()});
-  $('#parDatos').hidden=LIBRE();
+  $('#parDatos').hidden=false;
   $('#parEls').innerHTML=T.par.length?T.par.map((n,i)=>{const ne=T.pev.filter(e=>e.p===n).length;
       return '<div class="el"><span>'+(i+1)+'</span><input data-pi="'+i+'" value="'+esc(n)+'"><button data-pu="'+i+'">↑</button><button data-pr="'+i+'">✕</button>'+(ne?'<span class="mut" style="width:auto;font-size:12px">'+ne+' reg.</span>':'')+'</div>'}).join('')
     :'<p class="mut" style="font-size:13px">Opcional: actividades que ocurren en paralelo a la principal (ej. el operario atiende otra máquina). También se crean en la toma con "+ En paralelo".</p>';
